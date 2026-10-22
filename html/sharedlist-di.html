@@ -8,8 +8,8 @@
 		<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&display=swap" rel="stylesheet">
 		<link rel="icon" type="image/png" href="/img/ico.png" >
 		<meta name="viewport" content="width=device-width, initial-scale=1" >
-		<meta name="description" content="sharedlist: request-scoped dependency injection in c++ on a shared, multithreaded crow middleware." >
-		<title>doola:sharedlist di</title>
+		<meta name="description" content="sharedlist: request scoped dependency injection in c++ on a shared, multithreaded crow middleware." >
+		<title>doola:sharedlist</title>
 		<script defer src="/js/particles.js?v=2"></script>
 		<script src="/js/theme.js?v=2"></script>
 		<link rel="stylesheet" href="/css/theme.css?v=2">
@@ -306,7 +306,7 @@
 			<div class="home-button" onclick="location.href = '/home.html';"></div>
 			<div class="title">
 				<br>
-				<span class="blog-title">sharedlist di</span>
+				<span class="blog-title">sharedlist</span>
 				<p>request scoped dependency injection in c++ on a crow middleware that every worker thread shares.</p>
 			</div>
 		</div>
@@ -346,9 +346,17 @@
 			</div>
 
 			<div class="section">
+				<h2>the pool</h2>
+				<p><code class="inl">ConnectionPool</code> opens 16 <code class="inl">Connection</code>s up front and hands them out with no allocation or mutex on the request path. every worker both acquires and releases, so it is a bounded mpmc ring (the vyukov design) rather than the spsc queue it started as.</p>
+				<p>each slot carries an <code class="inl">atomic&lt;size_t&gt; seq</code> next to its <code class="inl">unique_ptr</code>. the seq says whose turn the slot is: <code class="inl">seq == pos</code> means free for the release at <code class="inl">pos</code>, <code class="inl">seq == pos + 1</code> means full for the acquire at <code class="inl">pos</code>. slots are addressed with <code class="inl">pos &amp; 15</code>.</p>
+				<p><code class="inl">acquire()</code> loads <code class="inl">_tail</code>, then the seq of that slot with <code class="inl">acquire</code> ordering. if it is <code class="inl">pos + 1</code> the thread tries a <code class="inl">compare_exchange_weak</code> on <code class="inl">_tail</code>. the cas is the only contended step and only claims a position, so it is <code class="inl">relaxed</code>. winning it makes that slot private to the thread, which moves the connection out and stores <code class="inl">pos + 16</code> into the seq with <code class="inl">release</code>, handing the slot to the release one lap later. a seq behind the expected value means the ring is empty and <code class="inl">acquire()</code> returns <code class="inl">nullopt</code>. a seq ahead means another thread already took that position, so it reloads <code class="inl">_tail</code> and retries.</p>
+				<p><code class="inl">release()</code> is the mirror on <code class="inl">_head</code>: wait for <code class="inl">seq == pos</code>, cas <code class="inl">_head</code>, move the connection in, store <code class="inl">pos + 1</code> with <code class="inl">release</code>. a full ring returns <code class="inl">false</code>. the construction loop fills the pool through <code class="inl">release()</code> so there is no special initial state.</p>
+				<p>the release store on the seq is what publishes the slot contents. the next thread to see that seq through its acquire load also sees the moved connection. <code class="inl">_head</code> and <code class="inl">_tail</code> are <code class="inl">alignas(64)</code> so releasers and acquirers dont share a cache line.</p>
+			</div>
+
+			<div class="section">
 				<h2>what is still wrong</h2>
-				<p>the pool is a ring with head and tail counters, borrowed from the spsc queue. that design is only sound with one producer and one consumer, and here every worker acquires and releases. two threads can read the same tail and take the same slot, and the loser gets an empty pointer. it needs a cas on the counters or a mutex.</p>
-				<p><code class="inl">acquire()</code> is also a busy spin inside <code class="inl">before_handle</code> when all 16 connections are out, which burns a worker thread instead of parking it.</p>
+				<p>when all 16 connections are out, <code class="inl">acquire()</code> returns <code class="inl">nullopt</code> and <code class="inl">before_handle</code> spins on it, burning a worker thread until one comes back. a condvar or a yield in that loop would park it.</p>
 				<p><code class="inl">Connection</code> news a <code class="inl">Database</code> and never frees it, harmless while the pool lives for the whole process. <code class="inl">HttpClient::request</code> calls <code class="inl">curl_global_init</code> on every call, which curl documents as not thread safe.</p>
 			</div>
 
