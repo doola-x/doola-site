@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" >
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+		<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&display=swap" rel="stylesheet">
+		<link rel="icon" type="image/png" href="/img/ico.png" >
+		<meta name="viewport" content="width=device-width, initial-scale=1" >
+		<meta name="description" content="sharedlist: request-scoped dependency injection in c++ on a shared, multithreaded crow middleware." >
+		<title>doola:sharedlist di</title>
+		<script defer src="/js/particles.js?v=2"></script>
+		<script src="/js/theme.js?v=2"></script>
+		<link rel="stylesheet" href="/css/theme.css?v=2">
+		<style>
+			:root {
+				--ink: #1c1e1b;
+				--muted: #5f6a5b;
+				--rule: #d8d6ce;
+				--moss: #748e66;
+				--ochre: #b2864a;
+				--clay: #965f3e;
+				--panel: #17191a;
+			}
+			body {
+				background: white;
+				overflow-x: hidden;
+				color: var(--ink);
+			}
+			.header {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: center;
+				overflow-x: hidden;
+			}
+			.home-button {
+				position: relative;
+				background: url('/img/guy2.png') no-repeat;
+				background-size: 100% 100%;
+				justify-content: center;
+				box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+				cursor: pointer;
+				border-top: none;
+				border-bottom: 3px solid rgba(0, 0, 0, 0.5);
+				border-radius: 10px;
+				width: 6.5rem;
+				height: 100px;
+				margin: 10px;
+				top: 0;
+				transition: top ease .5s;
+			}
+			.home-button:hover {
+				top: 1px;
+			}
+			.title {
+				position: relative;
+				width: 80%;
+				cursor: default;
+				background: #6dadeb;
+				opacity: 75%;
+				font-size: 100%;
+				border-top: none;
+				border-left: 3px solid rgba(0, 0, 0, 0.5);
+				border-bottom: 5px solid black;
+				border-radius: 10px;
+				min-height: 100px;
+				top: 0;
+				box-shadow: 0 0 14px rgba(116, 142, 102, 0.4);
+			}
+			.title p {
+				text-align: left;
+				font-family: "Roboto", sans-serif;
+				font-weight: 500;
+				font-size: 1em;
+				margin-block: 0;
+				margin-top: 10px;
+				margin-left: 10px;
+				padding-bottom: 10px;
+				padding-right: 10px;
+			}
+			.blog-title {
+				position: relative;
+				font-family: "Press Start 2P", system-ui;
+				font-weight: 400;
+				font-size: 18px;
+				padding: 10px;
+				top: 0;
+			}
+			.wrap {
+				max-width: 860px;
+				margin: 0 auto;
+				padding: 0 20px 80px;
+				box-sizing: border-box;
+			}
+			.meta {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 8px;
+				margin: 26px 0 30px;
+				font-family: "Roboto", sans-serif;
+				font-size: 13px;
+				color: var(--muted);
+			}
+			.tag {
+				border: 1px solid var(--rule);
+				border-radius: 999px;
+				padding: 4px 11px;
+				background: #fbfbf9;
+			}
+			.repo-link {
+				display: inline-flex;
+				align-items: center;
+				gap: 8px;
+				margin-left: auto;
+				padding: 7px 14px;
+				border: 2px solid var(--ink);
+				border-radius: 6px;
+				background: white;
+				color: var(--ink);
+				text-decoration: none;
+				font-family: "Press Start 2P", system-ui;
+				font-size: 10px;
+				box-shadow: 2px 2px 0 rgba(28, 30, 27, 0.85);
+				transition: transform .18s ease, box-shadow .18s ease;
+			}
+			.repo-link:hover {
+				transform: translate(2px, 2px);
+				box-shadow: 0 0 0 rgba(28, 30, 27, 0.85);
+			}
+			.section {
+				margin: 0 0 34px;
+				/* let the particles drift behind the text without eating it */
+				background: rgba(255, 255, 255, 0.86);
+				border-radius: 8px;
+				padding: 14px 18px;
+			}
+			.section h2 {
+				font-family: "Press Start 2P", system-ui;
+				font-size: 13px;
+				font-weight: 400;
+				letter-spacing: 0.5px;
+				margin: 0 0 14px;
+				padding-bottom: 10px;
+				border-bottom: 1px solid var(--rule);
+			}
+			.section p {
+				font-family: "Roboto", sans-serif;
+				font-weight: 300;
+				font-size: 15px;
+				line-height: 1.65;
+				color: #2b2f2a;
+				margin: 0 0 12px;
+			}
+			code.inl {
+				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				font-size: 13px;
+				background: #f3f2ee;
+				border: 1px solid var(--rule);
+				border-radius: 3px;
+				padding: 1px 5px;
+			}
+			.files {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+				gap: 12px;
+				margin-top: 6px;
+			}
+			.file {
+				border: 1px solid var(--rule);
+				border-left: 3px solid var(--moss);
+				border-radius: 4px;
+				padding: 12px 14px;
+				background: #fbfbf9;
+			}
+			.file h3 {
+				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				font-size: 12.5px;
+				font-weight: 500;
+				margin: 0 0 6px;
+				color: var(--clay);
+			}
+			.file p {
+				font-family: "Roboto", sans-serif;
+				font-weight: 300;
+				font-size: 13.5px;
+				line-height: 1.5;
+				margin: 0;
+				color: #3a3f38;
+			}
+
+			/* ---- embedded source ---- */
+			.source {
+				border: 1px solid #24282a;
+				border-radius: 8px;
+				overflow: hidden;
+				background: var(--panel);
+				box-shadow: 0 10px 30px rgba(28, 30, 27, 0.18);
+			}
+			.source-bar {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				padding: 10px 14px;
+				background: #1e2223;
+				border-bottom: 1px solid #2b3032;
+			}
+			.source-bar .path {
+				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				font-size: 12.5px;
+				color: #9aa398;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.source-bar .spacer { margin-left: auto; }
+			.source-bar button,
+			.source-bar a {
+				font-family: "Roboto", sans-serif;
+				font-size: 12px;
+				color: #b9c0b3;
+				background: transparent;
+				border: 1px solid #363c3d;
+				border-radius: 4px;
+				padding: 4px 10px;
+				cursor: pointer;
+				text-decoration: none;
+				transition: background .2s ease, color .2s ease, border-color .2s ease;
+			}
+			.source-bar button:hover,
+			.source-bar a:hover {
+				background: #262b2c;
+				color: #e4e2da;
+				border-color: #4a5150;
+			}
+			.code {
+				margin: 0;
+				padding: 14px 0;
+				overflow-x: auto;
+				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				font-size: 12.5px;
+				line-height: 1.65;
+				tab-size: 4;
+				-moz-tab-size: 4;
+				color: #d9d7d0;
+				white-space: pre;
+			}
+			.code code {
+				font: inherit;
+			}
+			.cl {
+				display: flex;
+				min-width: max-content;
+			}
+			.cl:hover {
+				background: #1d2122;
+			}
+			.gut {
+				position: sticky;
+				left: 0;
+				flex: 0 0 auto;
+				width: 3.2em;
+				padding-right: 14px;
+				text-align: right;
+				color: #4d554e;
+				background: var(--panel);
+				user-select: none;
+				-webkit-user-select: none;
+			}
+			.cl:hover .gut {
+				color: #7e887d;
+			}
+			.src {
+				flex: 1 1 auto;
+				padding-right: 24px;
+				white-space: pre;
+			}
+			.t-cmt  { color: #67735f; font-style: italic; }
+			.t-pp   { color: #b0563f; }
+			.t-kw   { color: #b2864a; }
+			.t-ty   { color: #8fa47c; }
+			.t-num,
+			.t-str  { color: #b07a5c; }
+			.t-fn   { color: #c8c3b4; }
+			.t-pun  { color: #868d84; }
+			.note {
+				font-family: "Roboto", sans-serif;
+				font-weight: 300;
+				font-size: 13px;
+				color: var(--muted);
+				margin-top: 10px;
+			}
+			.note a { color: var(--clay); }
+			@media (max-width: 600px) {
+				.wrap { padding: 0 12px 50px; }
+				.repo-link { margin-left: 0; }
+				.code { font-size: 11.5px; }
+				.gut { width: 2.6em; padding-right: 10px; }
+			}
+		</style>
+	</head>
+	<body>
+		<div class="header">
+			<div class="home-button" onclick="location.href = '/home.html';"></div>
+			<div class="title">
+				<br>
+				<span class="blog-title">sharedlist di</span>
+				<p>request scoped dependency injection in c++ on a crow middleware that every worker thread shares.</p>
+			</div>
+		</div>
+
+		<div class="wrap">
+			<div class="meta">
+				<span class="tag">c++20</span>
+				<span class="tag">crow</span>
+				<span class="tag">lifetimes</span>
+				<a class="repo-link" href="https://github.com/doola-x/sharedlist" target="_blank" rel="noopener">github &#8599;</a>
+			</div>
+
+			<div class="section">
+				<h2>what it is</h2>
+				<p>the sharedlist api is c++ on crow with sqlite underneath. handlers need a <code class="inl">User</code>, a <code class="inl">SessionManager</code> and a <code class="inl">Sharedlist</code>, and those need a database, a hasher and an http client. instead of handlers building any of that, a middleware assembles it before the handler runs and tears it down after.</p>
+				<p>crow only constructs one middleware per app, and <code class="inl">multithreaded()</code> runs every request through it on a pool of threads. the interesting part isnt the injection, its deciding what that one shared object is allowed to own.</p>
+			</div>
+
+			<div class="section">
+				<h2>the problem</h2>
+				<p><code class="inl">before_handle</code> and <code class="inl">after_handle</code> are member functions of a single instance, called concurrently. anything stored as a member is visible to every in-flight request, so per request state there is a data race. crow gives each request its own <code class="inl">context</code> for exactly this reason.</p>
+				<p>the dependencies have different constraints:</p>
+				<p><code class="inl">Crypto</code> and <code class="inl">HttpClient</code> have no mutable state and only const methods, so one instance can serve every thread.</p>
+				<p><code class="inl">Database</code> wraps one <code class="inl">sqlite3*</code>. two requests interleaving statements on one handle is not something to rely on, so each request needs a connection to itself.</p>
+				<p>the services are cheap, hold a <code class="inl">const Database*</code> and know nothing about threads. the pointer is the lifetime hazard: if a service outlives the connection it was built on, or the connection is handed to a second request while the first service is still alive, it dangles or races.</p>
+			</div>
+
+			<div class="section">
+				<h2>the solution</h2>
+				<p>two lifetimes, and each object lives in whichever one matches how it is used.</p>
+				<p><b>process lifetime</b>, members of <code class="inl">ScopedRequest</code>: the <code class="inl">ConnectionPool</code>, <code class="inl">Crypto</code> and <code class="inl">HttpClient</code>, held by <code class="inl">shared_ptr</code>. crypto and http are const, the pool is the only mutable one and is meant to be the synchronization point. built once in the constructor. the middleware lives inside the app, and routes only run while the app does, so handlers read them through <code class="inl">app.get_middleware</code> by reference without owning anything.</p>
+				<p><b>request lifetime</b>, fields of <code class="inl">context</code>: a leased <code class="inl">Connection</code> and the three services built over it, plus the authenticated user id and session token. nothing here is shared, so nothing needs a lock. handlers get it from <code class="inl">app.get_context</code>.</p>
+				<p>the connection is a <code class="inl">unique_ptr</code> moved out of the pool and into the context. move-only means exactly one request can hold it, so the sqlite handle has a single owner for the whole request without any locking around the database itself. services take raw <code class="inl">const</code> pointers: they borrow, never own, and cost nothing to construct.</p>
+				<p>teardown order is what keeps the borrows valid. <code class="inl">after_handle</code> resets the services in reverse of construction, then returns the connection to the pool. a service is always gone before the connection it points at becomes available to anyone else.</p>
+				<p>the release is explicit rather than left to the destructor because the context belongs to the tcp connection, not the request. with keep-alive an idle client would sit on a pooled database until it disconnected. releasing in <code class="inl">after_handle</code> returns it the moment the handler is done.</p>
+				<p>the auth check lives in <code class="inl">before_handle</code> too. it reads the session cookie and resolves a user id through the freshly built <code class="inl">SessionManager</code>, so handlers only check <code class="inl">ctx.user_id &lt; 0</code>.</p>
+			</div>
+
+			<div class="section">
+				<h2>what is still wrong</h2>
+				<p>the pool is a ring with head and tail counters, borrowed from the spsc queue. that design is only sound with one producer and one consumer, and here every worker acquires and releases. two threads can read the same tail and take the same slot, and the loser gets an empty pointer. it needs a cas on the counters or a mutex.</p>
+				<p><code class="inl">acquire()</code> is also a busy spin inside <code class="inl">before_handle</code> when all 16 connections are out, which burns a worker thread instead of parking it.</p>
+				<p><code class="inl">Connection</code> news a <code class="inl">Database</code> and never frees it, harmless while the pool lives for the whole process. <code class="inl">HttpClient::request</code> calls <code class="inl">curl_global_init</code> on every call, which curl documents as not thread safe.</p>
+			</div>
+
+			<div class="section">
+				<h2>the source</h2>
+				<div class="files">
+					<div class="file">
+						<h3>src/include/data_types.hpp</h3>
+						<p>the middleware, its context, setup and teardown.</p>
+					</div>
+					<div class="file">
+						<h3>src/include/connection_pool.hpp</h3>
+						<p>the connection pool.</p>
+					</div>
+					<div class="file">
+						<h3>src/user_routes.cpp</h3>
+						<p>handlers pulling shared and request state.</p>
+					</div>
+				</div>
+				<br>
+				<div class="source">
+					<div class="source-bar">
+						<span class="path">src/include/data_types.hpp</span>
+						<span class="spacer"></span>
+						<button id="copy" type="button">copy</button>
+						<a href="https://github.com/doola-x/sharedlist/blob/main/src/include/data_types.hpp" target="_blank" rel="noopener">raw &#8599;</a>
+					</div>
+					<pre class="code" id="code"><code>struct ScopedRequest {
+    // process lifetime: shared by every worker thread
+    std::shared_ptr&lt;ConnectionPool&gt; connPool;
+    std::shared_ptr&lt;Crypto&gt; crypto;
+    std::shared_ptr&lt;HttpClient&gt; http;
+
+    // request lifetime: one per request, never shared
+    struct context {
+        PossibleConnection conn;
+        std::unique_ptr&lt;User&gt; user_;
+        std::unique_ptr&lt;SessionManager&gt; session_;
+        std::unique_ptr&lt;Sharedlist&gt; sharedlist_;
+        int user_id = -1;
+        string session_token;
+    };
+
+    void before_handle(crow::request&amp; req, crow::response&amp;, context&amp; c, auto&amp;) {
+        Database* db = nullptr;
+        while (!db) {
+            c.conn = connPool-&gt;acquire();
+            if (c.conn == std::nullopt) {
+                continue;
+            }
+            db = c.conn.value()-&gt;db;
+        }
+        // services borrow the connection and the shared deps
+        c.user_ = std::make_unique&lt;User&gt;(db, crypto.get());
+        c.session_ = std::make_unique&lt;SessionManager&gt;(db, crypto.get());
+        c.sharedlist_ = std::make_unique&lt;Sharedlist&gt;(db, http.get());
+
+        c.session_token = cookieValue(req.get_header_value("Cookie"), "session_token");
+        c.user_id = c.session_-&gt;userIdFromToken(c.session_token);
+    }
+
+    void after_handle(crow::request&amp;, crow::response&amp;, context&amp; c, auto&amp;) {
+        // borrowers die before the thing they borrow goes back to the pool
+        c.sharedlist_.reset();
+        c.session_.reset();
+        c.user_.reset();
+        if (c.conn.has_value()) {
+            connPool-&gt;release(std::move(c.conn.value()));
+        }
+        c.conn.reset();
+    }
+};</code></pre>
+				</div>
+				<p class="note">mirrored from <a href="https://github.com/doola-x/sharedlist/blob/main/src/include/data_types.hpp" target="_blank" rel="noopener">doola-x/sharedlist</a>, trimmed.</p>
+			</div>
+		</div>
+
+		<script>
+			// tiny line-scoped c++ tokenizer -- no block comments in this file,
+			// so nothing ever needs to carry state across a newline.
+			const KEYWORDS = new Set([
+				'alignas', 'auto', 'bool', 'class', 'const', 'constexpr', 'delete', 'else',
+				'false', 'for', 'if', 'inline', 'namespace', 'new', 'nullptr',
+				'operator', 'private', 'public', 'return', 'sizeof', 'static',
+				'struct', 'continue', 'template', 'this', 'true', 'typename', 'using', 'void',
+				'while'
+			]);
+			const TYPES = new Set([
+				'std', 'spsc', 'unique_ptr', 'shared_ptr', 'make_unique', 'string', 'ScopedRequest', 'ConnectionPool', 'Crypto', 'HttpClient', 'Database', 'User', 'SessionManager', 'Sharedlist', 'PossibleConnection', 'crow', 'request', 'response', 'context', 'T', 'byte', 'size_t', 'atomic', 'memory_order',
+				'memory_order_acquire', 'memory_order_relaxed', 'memory_order_release',
+				'InlineCapacity', 'reinterpret_cast', 'static_cast', 'move', 'memcpy'
+			]);
+
+			function esc(text) {
+				return text.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+			}
+
+			function span(cls, text) {
+				return '<span class="t-' + cls + '">' + esc(text) + '</span>';
+			}
+
+			function highlightCode(text) {
+				let out = '';
+				const re = /("(?:[^"\\]|\\.)*")|(\b0[xX][0-9a-fA-F]+\b|\b\d[\d']*(?:\.\d+)?\b)|([A-Za-z_]\w*)|([{}()\[\];,.:<>=+\-*\/%&|!~?]+)/g;
+				let last = 0;
+				let match;
+				while ((match = re.exec(text)) !== null) {
+					out += esc(text.slice(last, match.index));
+					last = re.lastIndex;
+					if (match[1]) {
+						out += span('str', match[1]);
+					} else if (match[2]) {
+						out += span('num', match[2]);
+					} else if (match[3]) {
+						const word = match[3];
+						if (KEYWORDS.has(word)) out += span('kw', word);
+						else if (TYPES.has(word)) out += span('ty', word);
+						else if (text[re.lastIndex] === '(') out += span('fn', word);
+						else out += esc(word);
+					} else {
+						out += span('pun', match[4]);
+					}
+				}
+				return out + esc(text.slice(last));
+			}
+
+			function highlightLine(line) {
+				if (/^\s*#/.test(line)) {
+					const lead = line.match(/^\s*/)[0];
+					const rest = line.slice(lead.length);
+					const directive = rest.match(/^#\w*/)[0];
+					const tail = rest.slice(directive.length);
+					const target = tail.match(/[<"][^>"]*[>"]/);
+					return esc(lead) + span('pp', directive) +
+						(target
+							? esc(tail.slice(0, target.index)) + span('str', target[0]) +
+							  esc(tail.slice(target.index + target[0].length))
+							: esc(tail));
+				}
+				const at = line.indexOf('//');
+				if (at !== -1) {
+					return highlightCode(line.slice(0, at)) + span('cmt', line.slice(at));
+				}
+				return highlightCode(line);
+			}
+
+			const pre = document.getElementById('code');
+			const source = pre.textContent.replace(/\n$/, '');
+			pre.innerHTML = source.split('\n').map((line, i) =>
+				'<div class="cl"><span class="gut">' + (i + 1) + '</span>' +
+				'<span class="src">' + (highlightLine(line) || '\u200b') + '</span></div>'
+			).join('');
+
+			const copyButton = document.getElementById('copy');
+			copyButton.addEventListener('click', async () => {
+				try {
+					await navigator.clipboard.writeText(source);
+					copyButton.textContent = 'copied';
+				} catch (err) {
+					copyButton.textContent = 'ctrl+c';
+				}
+				setTimeout(() => { copyButton.textContent = 'copy'; }, 1600);
+			});
+		</script>
+	</body>
+</html>
