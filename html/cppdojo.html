@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" >
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+		<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&display=swap" rel="stylesheet">
+		<link rel="icon" type="image/png" href="/img/ico.png" >
+		<meta name="viewport" content="width=device-width, initial-scale=1" >
+		<meta name="description" content="c++ dojo: an interactive spaced-repetition course built from ten c++ books. lessons, simulators and drills for what the machine actually does." >
+		<title>doola:cpp dojo</title>
+		<script defer src="/js/particles.js?v=2"></script>
+		<script src="/js/theme.js?v=2"></script>
+		<link rel="stylesheet" href="/css/theme.css?v=2">
+		<style>
+			:root {
+				--ink: #1c1e1b;
+				--muted: #5f6a5b;
+				--rule: #d8d6ce;
+				--moss: #748e66;
+				--clay: #965f3e;
+				--panel: #0d1014;
+			}
+			body {
+				background: white;
+				overflow-x: hidden;
+				color: var(--ink);
+			}
+			.header {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: center;
+				overflow-x: hidden;
+			}
+			.home-button {
+				position: relative;
+				background: url('/img/guy2.png') no-repeat;
+				background-size: 100% 100%;
+				justify-content: center;
+				box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+				cursor: pointer;
+				border-top: none;
+				border-bottom: 3px solid rgba(0, 0, 0, 0.5);
+				border-radius: 10px;
+				width: 6.5rem;
+				height: 100px;
+				margin: 10px;
+				top: 0;
+				transition: top ease .5s;
+			}
+			.home-button:hover {
+				top: 1px;
+			}
+			.title {
+				position: relative;
+				width: 80%;
+				cursor: default;
+				background: #6dadeb;
+				opacity: 75%;
+				font-size: 100%;
+				border-top: none;
+				border-left: 3px solid rgba(0, 0, 0, 0.5);
+				border-bottom: 5px solid black;
+				border-radius: 10px;
+				min-height: 100px;
+				top: 0;
+				box-shadow: 0 0 14px rgba(116, 142, 102, 0.4);
+			}
+			.title p {
+				text-align: left;
+				font-family: "Roboto", sans-serif;
+				font-weight: 500;
+				font-size: 1em;
+				margin-block: 0;
+				margin-top: 10px;
+				margin-left: 10px;
+				padding-bottom: 10px;
+				padding-right: 10px;
+			}
+			.blog-title {
+				position: relative;
+				font-family: "Press Start 2P", system-ui;
+				font-weight: 400;
+				font-size: 18px;
+				padding: 10px;
+				top: 0;
+			}
+			.wrap {
+				max-width: 860px;
+				margin: 0 auto;
+				padding: 0 20px 80px;
+				box-sizing: border-box;
+			}
+			.meta {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 8px;
+				margin: 26px 0 30px;
+				font-family: "Roboto", sans-serif;
+				font-size: 13px;
+				color: var(--muted);
+			}
+			.tag {
+				border: 1px solid var(--rule);
+				border-radius: 999px;
+				padding: 4px 11px;
+				background: #fbfbf9;
+			}
+			.repo-link {
+				display: inline-flex;
+				align-items: center;
+				gap: 8px;
+				margin-left: auto;
+				padding: 7px 14px;
+				border: 2px solid var(--ink);
+				border-radius: 6px;
+				background: white;
+				color: var(--ink);
+				text-decoration: none;
+				font-family: "Press Start 2P", system-ui;
+				font-size: 10px;
+				box-shadow: 2px 2px 0 rgba(28, 30, 27, 0.85);
+				transition: transform .18s ease, box-shadow .18s ease;
+			}
+			.repo-link:hover {
+				transform: translate(2px, 2px);
+				box-shadow: 0 0 0 rgba(28, 30, 27, 0.85);
+			}
+			.section {
+				margin: 0 0 34px;
+				background: rgba(255, 255, 255, 0.86);
+				border-radius: 8px;
+				padding: 14px 18px;
+			}
+			.section h2 {
+				font-family: "Press Start 2P", system-ui;
+				font-size: 13px;
+				font-weight: 400;
+				letter-spacing: 0.5px;
+				margin: 0 0 14px;
+				padding-bottom: 10px;
+				border-bottom: 1px solid var(--rule);
+			}
+			.section p {
+				font-family: "Roboto", sans-serif;
+				font-weight: 300;
+				font-size: 15px;
+				line-height: 1.65;
+				color: #2b2f2a;
+				margin: 0 0 12px;
+			}
+			code.inl {
+				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				font-size: 13px;
+				background: #f3f2ee;
+				border: 1px solid var(--rule);
+				border-radius: 3px;
+				padding: 1px 5px;
+			}
+			.files {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+				gap: 12px;
+				margin-top: 6px;
+			}
+			.file {
+				border: 1px solid var(--rule);
+				border-left: 3px solid var(--moss);
+				border-radius: 4px;
+				padding: 12px 14px;
+				background: #fbfbf9;
+			}
+			.file h3 {
+				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				font-size: 12.5px;
+				font-weight: 500;
+				margin: 0 0 6px;
+				color: var(--clay);
+			}
+			.file p {
+				font-family: "Roboto", sans-serif;
+				font-weight: 300;
+				font-size: 13.5px;
+				line-height: 1.5;
+				margin: 0;
+				color: #3a3f38;
+			}
+
+			/* ---- embedded dojo ---- */
+			.embed {
+				border: 1px solid #24282a;
+				border-radius: 8px;
+				overflow: hidden;
+				background: var(--panel);
+				box-shadow: 0 10px 30px rgba(28, 30, 27, 0.18);
+			}
+			.embed-bar {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				padding: 8px 14px;
+				background: #13171d;
+				border-bottom: 1px solid #262e39;
+				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				font-size: 12px;
+				color: #9aa5b4;
+			}
+			.embed-bar a {
+				margin-left: auto;
+				color: #5ec8b8;
+				text-decoration: none;
+			}
+			.embed-bar a:hover {
+				text-decoration: underline;
+			}
+			.embed iframe {
+				display: block;
+				width: 100%;
+				height: 760px;
+				border: none;
+				background: var(--panel);
+			}
+			.note {
+				font-family: "Roboto", sans-serif;
+				font-weight: 300;
+				font-size: 13px;
+				color: var(--muted);
+				margin: 10px 0 0;
+			}
+			@media (max-width: 560px) {
+				.embed iframe {
+					height: 620px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="header">
+			<div class="home-button" onclick="location.href = '/home.html';"></div>
+			<div class="title">
+				<br>
+				<span class="blog-title">cpp dojo</span>
+				<p>an interactive c++ course built from ten books, for people who already know the syntax and want to know what the machine does with it.</p>
+			</div>
+		</div>
+
+		<div class="wrap">
+			<div class="meta">
+				<span class="tag">c++</span>
+				<span class="tag">javascript</span>
+				<span class="tag">spaced repetition</span>
+				<span class="tag">single file</span>
+			</div>
+
+			<div class="section">
+				<h2>what it is</h2>
+				<p>a self contained study tool. 23 lessons in 6 tracks, 18 interactive simulators, 64 quiz questions and a 121 card review deck that schedules itself. no build, no server, no dependencies: it is one html file and your progress lives in <code class="inl">localStorage</code>.</p>
+				<p>i built it off the ten c++ books i kept meaning to finish. the explanations and examples are rewritten rather than quoted, and each lesson has chips pointing at the chapters for the long version.</p>
+			</div>
+
+			<div class="section">
+				<h2>try it</h2>
+				<p>this is the real thing, not a screenshot. start a lesson, answer a question wrong on purpose, poke a simulator. the full page version is one click away.</p>
+				<div class="embed">
+					<div class="embed-bar">
+						<span>c++::dojo</span>
+						<a href="/cppdojo-app.html" target="_blank" rel="noopener">open full page &#8599;</a>
+					</div>
+					<iframe src="/cppdojo-app.html" title="c++ dojo" loading="lazy"></iframe>
+				</div>
+				<p class="note">progress is stored in your browser only, on this site, and the embed and the full page share it.</p>
+			</div>
+
+			<div class="section">
+				<h2>shape of a lesson</h2>
+				<p>no walls of text. a lesson is a sequence of beats revealed a chunk at a time: a hook, a small idea, some code, then something you have to answer or touch before it lets you continue. the gate is deliberate, reading is the easy part to fake.</p>
+				<p>questions are written to punish a wrong mental model, and every answer explains why the wrong options are wrong. there are also <i>edge case</i> and <i>rule of thumb</i> callouts, and free recall prompts where you write the answer before you see it.</p>
+				<p>clearing a lesson enrolls its cards in a leitner style deck. first review is about six hours later, nailing a card pushes it out through 1, 2, 4, 8 days and on to five months, missing one sends it back to ten minutes. there is a streak counter and a mixed drill that pulls questions across every lesson.</p>
+			</div>
+
+			<div class="section">
+				<h2>the simulators</h2>
+				<p>the part i care most about. each lesson that has something worth watching gets a small widget, so the claim in the text is something you can run rather than take on trust.</p>
+				<div class="files">
+					<div class="file"><h3>execution stepper</h3><p>step through constructors and destructors, including the exception unwinding order.</p></div>
+					<div class="file"><h3>struct layout lab</h3><p>reorder members and watch padding, alignment and <code class="inl">sizeof</code> change under the itanium abi.</p></div>
+					<div class="file"><h3>vtable explorer</h3><p>see the vptr and the table a call goes through.</p></div>
+					<div class="file"><h3>vector reallocation</h3><p>why growth copies instead of moves unless the move is <code class="inl">noexcept</code>.</p></div>
+					<div class="file"><h3>control block sim</h3><p>shared and weak counts for <code class="inl">shared_ptr</code>.</p></div>
+					<div class="file"><h3>lambda desugarer</h3><p>the closure class the compiler writes for your lambda.</p></div>
+					<div class="file"><h3>cache line lab</h3><p>array of structs against struct of arrays, by cache line utilization.</p></div>
+					<div class="file"><h3>you are the scheduler</h3><p>pick which thread runs next and produce a data race or a deadlock yourself.</p></div>
+					<div class="file"><h3>litmus tests</h3><p>which outcomes the memory model allows, for each choice of ordering.</p></div>
+				</div>
+			</div>
+
+			<div class="section">
+				<h2>the tracks</h2>
+				<p><b>the object.</b> lifetime and raii, layout and padding, virtual dispatch, the special members.</p>
+				<p><b>modern core.</b> type deduction, move semantics, forwarding references, smart pointers, lambdas.</p>
+				<p><b>library and the machine.</b> containers as contracts, the memory hierarchy, allocation as the hidden cost, algorithms over loops.</p>
+				<p><b>compile time.</b> templates as a language, traits and concepts, policy based design, crtp and expression templates.</p>
+				<p><b>concurrency.</b> data races, deadlock, condvars and futures, the memory model, lock free code.</p>
+				<p><b>ecosystem.</b> boost as the standard's proving ground.</p>
+			</div>
+
+			<div class="section">
+				<h2>how it is built</h2>
+				<p>one file, vanilla javascript. content is data: a <code class="inl">track()</code> call opens a track and each <code class="inl">lesson()</code> after it is an object with a hook, an array of beats, a source list and its cards. a beat is a paragraph, code block, quiz, callout, recall prompt or a widget id. adding a lesson never touches the engine.</p>
+				<p>the code blocks go through a small regex highlighter written for c++, and routing is a hash change that re-renders into one container. widgets are registered by id in a <code class="inl">WIDGETS</code> table and can take a config, which is how the race and deadlock lessons share one scheduler simulator.</p>
+				<p>sizes and layouts assume a typical 64 bit itanium abi target, gcc or clang on linux, unless a lesson says otherwise.</p>
+			</div>
+
+			<div class="section">
+				<h2>what is missing</h2>
+				<p>progress is per browser with no export, so clearing site data resets the deck. the cards are only enrolled when you mark a lesson cleared, and grading is self reported. the simulators model the behavior rather than run real code, so they can only show what i thought to put in them.</p>
+			</div>
+		</div>
+	</body>
+</html>
