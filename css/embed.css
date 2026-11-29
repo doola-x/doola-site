@@ -34,12 +34,18 @@
 	border: none;
 	background: var(--embed-bg);
 }
-/* the full-page feel: let the embed use the whole width of the page, not the article column */
+/* the full-page feel: the embed is its own block after the writeup, as wide as the page allows,
+   never inside a writeup panel (it would be drawn over the panel's background) */
+.wrap.before-embed {
+	padding-bottom: 24px;
+}
 .embed.full {
 	width: min(1240px, calc(100vw - 96px)); /* leaves room for the fixed theme toggle */
-	position: relative;
-	left: 50%;
-	transform: translateX(-50%);
+	margin: 0 auto;
+}
+.note.embed-note {
+	width: min(1240px, calc(100vw - 96px));
+	margin: 10px auto 80px;
 }
 .note {
 	font-family: "Roboto", sans-serif;
@@ -52,7 +58,8 @@
 	.embed iframe {
 		height: 620px;
 	}
-	.embed.full {
+	.embed.full,
+	.note.embed-note {
 		width: calc(100vw - 16px);
 	}
 }

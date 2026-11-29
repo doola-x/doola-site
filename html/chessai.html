@@ -203,7 +203,7 @@
 			</div>
 		</div>
 
-		<div class="wrap">
+		<div class="wrap before-embed">
 			<div class="meta">
 				<span class="tag">python</span>
 				<span class="tag">pytorch</span>
@@ -217,18 +217,6 @@
 				<p>the short version: positions are encoded from the side to move's point of view, two networks share one residual trunk, the policy proposes moves and the eval net vetoes the ones that lose, and a python socket server talks uci to the c++ gui.</p>
 			</div>
 
-			<div class="section">
-				<h2>the page</h2>
-				<p>the real page, not a screenshot. hover the boards in the encoding section, follow the move along the top, read the charts. it follows this site's light and dark switch.</p>
-				<div class="embed full" style="--embed-bg: #ffffff">
-					<div class="embed-bar">
-						<span>chess::ai</span>
-						<a href="/chessai-app.html" target="_blank" rel="noopener">open full page &#8599;</a>
-					</div>
-					<iframe src="/chessai-app.html" title="chess ai review page" loading="lazy" data-embed></iframe>
-				</div>
-				<p class="note">figures are snapshots from the runs they describe, dated on the page.</p>
-			</div>
 
 			<div class="section">
 				<h2>where it is going</h2>
@@ -239,6 +227,20 @@
 				<h2>what is missing</h2>
 				<p>no fine tune on my games yet, and the search is plain minimax, which gets slow past two plies. the eval net sits just under its own accuracy gate. the gui checks moves with its own simplified rules before the engine sees them, so a few legal moves can't be played from it.</p>
 			</div>
+
+			<div class="section">
+				<h2>the page</h2>
+				<p>the real page, not a screenshot. hover the boards in the encoding section, follow the move along the top, read the charts. it follows this site's light and dark switch.</p>
+			</div>
 		</div>
+
+		<div class="embed full" style="--embed-bg: #ffffff">
+			<div class="embed-bar">
+				<span>chess::ai</span>
+				<a href="/chessai-app.html" target="_blank" rel="noopener">open full page &#8599;</a>
+			</div>
+			<iframe src="/chessai-app.html" title="chess ai review page" loading="lazy" data-embed></iframe>
+		</div>
+		<p class="note embed-note">figures are snapshots from the runs they describe, dated on the page.</p>
 	</body>
 </html>
