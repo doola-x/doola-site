@@ -160,6 +160,7 @@
 				font-size: 14px;
 				line-height: 1.5;
 				margin: 10px 16px;
+				min-height: calc(1.5em * 5); /* longest summary: never grows the panel */
 			}
 			.think-rows {
 				margin: 0 10px;
@@ -191,9 +192,27 @@
 				content: "\25B6 ";
 				color: #d9481e;
 			}
+			.cand .tags,
+			.cand .line {
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				min-height: 1.5em; /* keeps the row's height when empty */
+			}
 			.cand .tags {
 				font-size: 11px;
 				opacity: 0.75;
+			}
+			.cand.empty .bar i {
+				width: 0 !important;
+			}
+			.cand.empty .bar span,
+			.cand.empty .tags,
+			.cand.empty .line {
+				visibility: hidden;
+			}
+			.cand.policy-only .bar.odd {
+				visibility: hidden;
 			}
 			.bar {
 				position: relative;
@@ -205,7 +224,15 @@
 			.bar i {
 				position: absolute;
 				inset: 0 auto 0 0;
+				width: 0;
 				background: #6dadeb;
+				transition: width 0.35s ease;
+			}
+			.bar + .bar {
+				margin-top: 2px;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.bar i { transition: none; }
 			}
 			.bar.odd i {
 				background: #748e66;
@@ -277,12 +304,38 @@
 				font-family: "Roboto", sans-serif;
 				font-size: 13px;
 				line-height: 1.5;
+				min-height: 160px; /* a full result's height, reserved from the start */
+				transition: opacity 0.2s ease;
+			}
+			.eval-out.stale {
+				opacity: 0.5;
+			}
+			.eval-out .when {
+				margin-left: 8px;
+				font-size: 11px;
+				opacity: 0.8;
+			}
+			.eval-out .verdict {
+				display: block;
+			}
+			.eval-out li {
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				min-height: 1.5em;
+			}
+			/* messages use the space the three lines would take; min-height keeps the box size */
+			.eval-out.idle .pvs,
+			.eval-out.msg .pvs {
+				display: none;
 			}
 			.eval-out .score {
-				display: block;
+				display: inline-block;
 				margin-top: 10px;
+				min-height: 1.6em;
 				font-family: "Press Start 2P", system-ui;
 				font-size: 16px;
+				line-height: 1.6;
 			}
 			.eval-out ol {
 				margin: 6px 0 0;
@@ -322,18 +375,59 @@
 			<aside class="blog think" aria-labelledby="think-title">
 				<div class="blog-title" id="think-title">engine's thinking</div>
 				<p id="think-summary" class="think-summary">make a move. when the engine answers, its reasoning shows up here.</p>
-				<div id="think-rows" class="think-rows" role="list"></div>
+				<!-- five fixed slots, filled in place: the panel never changes size -->
+				<div id="think-rows" class="think-rows" role="list">
+					<div class="cand empty" role="listitem" data-slot>
+						<span class="san"></span>
+						<span class="tags"></span>
+						<div class="bar pol"><i></i><span></span></div>
+						<div class="bar odd"><i></i><span></span></div>
+						<span class="line"></span>
+					</div>
+					<div class="cand empty" role="listitem" data-slot>
+						<span class="san"></span>
+						<span class="tags"></span>
+						<div class="bar pol"><i></i><span></span></div>
+						<div class="bar odd"><i></i><span></span></div>
+						<span class="line"></span>
+					</div>
+					<div class="cand empty" role="listitem" data-slot>
+						<span class="san"></span>
+						<span class="tags"></span>
+						<div class="bar pol"><i></i><span></span></div>
+						<div class="bar odd"><i></i><span></span></div>
+						<span class="line"></span>
+					</div>
+					<div class="cand empty" role="listitem" data-slot>
+						<span class="san"></span>
+						<span class="tags"></span>
+						<div class="bar pol"><i></i><span></span></div>
+						<div class="bar odd"><i></i><span></span></div>
+						<span class="line"></span>
+					</div>
+					<div class="cand empty" role="listitem" data-slot>
+						<span class="san"></span>
+						<span class="tags"></span>
+						<div class="bar pol"><i></i><span></span></div>
+						<div class="bar odd"><i></i><span></span></div>
+						<span class="line"></span>
+					</div>
+				</div>
 				<p class="think-key"><b class="k-pol">policy</b> how likely the net thinks a 1800+ lichess player would play it. <b class="k-odd">odds</b> black's winning chances if the replies it expects are played, from the eval net. hover a move to see it on the board.</p>
 				<div class="check">
 					<button id="check-eval" class="check-btn" type="button">check my eval</button>
 					<span class="check-note">asks lichess's stockfish cloud about this position, once</span>
-					<div id="eval-out" class="eval-out" aria-live="polite"></div>
+					<div id="eval-out" class="eval-out idle" aria-live="polite">
+						<span class="score"></span><span class="when"></span>
+						<span class="verdict">press it on your move to see what stockfish thinks of the position.</span>
+						<ol class="pvs"><li></li><li></li><li></li></ol>
+					</div>
 				</div>
 			</aside>
 		</div>
 		<script type="module" src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js">
 			import { Chess } from 'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js';
 		</script>
-		<script type="module" src="/js/chess.js?v=3"></script>
+		<script type="module" src="/js/chess.js?v=4"></script>
 	</body>
 </html>

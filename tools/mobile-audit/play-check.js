@@ -68,34 +68,72 @@ async function drag(page, from, to) {
 		await page.evaluateOnNewDocument((t) => localStorage.setItem('doola-theme', t), theme);
 		await page.goto(`http://localhost:${PORT}/chess.html`, { waitUntil: 'networkidle0' });
 
+		// stability: the panel must keep one size and never rebuild its elements
+		await page.evaluate(() => {
+			window.__structural = 0;
+			const mo = new MutationObserver((list) => {
+				for (const m of list) for (const n of [...m.addedNodes, ...m.removedNodes]) if (n.nodeType === 1) window.__structural++;
+			});
+			mo.observe(document.querySelector('.think'), { childList: true, subtree: true });
+		});
+		const geo = () => page.evaluate(() => ({
+			panel: Math.round(document.querySelector('.think').getBoundingClientRect().height),
+			doc: document.documentElement.scrollHeight,
+			boardTop: Math.round(document.getElementById('board').getBoundingClientRect().top + scrollY),
+		}));
+		const states = [['load', await geo()]];
+		const waitReply = (n) => page.waitForFunction((k) => document.querySelectorAll('#think-rows .cand:not(.empty)').length > 0 &&
+			/^move (\d+)/.test(document.getElementById('think-summary').textContent) &&
+			+document.getElementById('think-summary').textContent.match(/^move (\d+)/)[1] === k && !document.getElementById('check-eval').disabled, { timeout: 20000 }, n);
+		const evalDone = () => page.waitForFunction(() => !/asking/.test(document.getElementById('eval-out').textContent), { timeout: 15000 });
+
+		// move 1, but scrolled to the bottom while the reply lands (where a shrink would jump the page)
 		await drag(page, 'e2', 'e4');
-		await page.waitForFunction(() => document.querySelectorAll('#think-rows .cand').length > 0, { timeout: 15000 });
+		const bottom = await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); return scrollY; });
+		await waitReply(1);
+		await new Promise((r) => setTimeout(r, 500));
+		const afterY = await page.evaluate(() => scrollY);
+		check(afterY === bottom, `scroll position held while the reply landed (${bottom} -> ${afterY})`);
+		states.push(['move 1', await geo()]);
+
 		const panel = await page.evaluate(() => ({
 			summary: document.getElementById('think-summary').textContent,
-			rows: [...document.querySelectorAll('#think-rows .cand')].map((r) => r.innerText.replace(/\s+/g, ' ')),
+			rows: [...document.querySelectorAll('#think-rows .cand:not(.empty)')].map((r) => r.innerText.replace(/\s+/g, ' ')),
 			picked: document.querySelectorAll('#think-rows .cand.picked').length,
-			black: document.querySelectorAll('#board [data-piece^="b"]').length,
 		}));
 		console.log('    ' + panel.summary);
 		panel.rows.forEach((r) => console.log('      ' + r));
 		check(panel.rows.length >= 2, `${panel.rows.length} candidate rows`);
 		check(panel.picked === 1, 'exactly one row marked played');
-		check(/^move 1: /.test(panel.summary), 'summary names the move');
 
-		await page.hover('#think-rows .cand');
+		await page.hover('#think-rows .cand:not(.empty)');
 		const hi = await page.$$eval('#board .think-hi', (n) => n.map((x) => x.dataset.square));
 		check(hi.length === 2, `hover highlights from/to squares (${hi.join(',')})`);
 		await page.mouse.move(5, 5);
 
-		const btnOk = await page.$eval('#check-eval', (b) => !b.disabled);
-		check(btnOk, 'check my eval enabled on your turn');
-		if (vp.width === 1280) {
-			await page.click('#check-eval');
-			await page.waitForFunction(() => !/asking/.test(document.getElementById('eval-out').textContent), { timeout: 15000 });
-			const ev = await page.$eval('#eval-out', (e) => e.innerText.replace(/\s+/g, ' '));
-			console.log('    eval: ' + ev);
-			check(ev.length > 10 && !/could not reach/.test(ev), 'lichess answered');
-		}
+		await page.click('#check-eval');
+		await evalDone();
+		console.log('    eval: ' + (await page.$eval('#eval-out', (e) => e.innerText.replace(/\s+/g, ' '))));
+		states.push(['eval hit', await geo()]);
+
+		// a quiet off-book move: the old eval goes stale (dimmed, kept), then a cloud miss
+		await drag(page, 'a2', 'a3');
+		const stale = await page.$eval('#eval-out', (e) => e.classList.contains('stale'));
+		check(stale, 'old eval dimmed as stale, not removed');
+		await waitReply(2);
+		states.push(['move 2 (stale eval)', await geo()]);
+		await page.click('#check-eval');
+		await evalDone();
+		console.log('    eval: ' + (await page.$eval('#eval-out', (e) => e.innerText.replace(/\s+/g, ' '))));
+		states.push(['eval miss', await geo()]);
+
+		for (const [name, g] of states) console.log(`    ${name.padEnd(20)} panel ${g.panel}px  page ${g.doc}px  board@${g.boardTop}`);
+		const same = (k) => states.every(([, g]) => g[k] === states[0][1][k]);
+		check(same('panel'), 'panel height identical in every state');
+		check(same('doc'), 'page height identical in every state');
+		check(same('boardTop'), 'board never moved');
+		const structural = await page.evaluate(() => window.__structural);
+		check(structural === 0, `no elements added or removed in the panel (${structural})`);
 		await page.screenshot({ path: path.join(__dirname, 'shots', `play-${vp.width}-${theme}.png`), fullPage: true });
 		check(errors.length === 0, `no errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 		await page.close();
