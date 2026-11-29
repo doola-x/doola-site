@@ -17,7 +17,36 @@
 		<style>
 			#board {
 				touch-action: none;
-				width: min(500px, calc(100vw - 16px));
+				width: min(500px, calc(100vw - 16px));   /* default; a resized size is set inline by js/chess.js */
+			}
+			.board-wrap {
+				position: relative;
+				margin-bottom: 38px;   /* room for the grip, so it never widens the page */
+			}
+			/* drag grip just under the board's bottom-right corner (inside the board's width,
+			   so a full-width phone board can't push it off screen) */
+			.board-grip {
+				position: absolute;
+				right: 0;
+				bottom: -36px;
+				width: 28px;
+				height: 28px;
+				padding: 0;
+				border: 2px solid rgba(0, 0, 0, 0.55);
+				border-radius: 50%;
+				background: rgba(255, 255, 255, 0.9)
+					linear-gradient(135deg, transparent 44%, #555 44%, #555 52%, transparent 52%, transparent 62%, #555 62%, #555 70%, transparent 70%);
+				cursor: nwse-resize;
+				touch-action: none;
+				z-index: 120;
+			}
+			.board-grip:hover,
+			.board-grip.dragging {
+				border-color: #d9481e;
+			}
+			.board-grip:focus-visible {
+				outline: 3px solid #6dadeb;
+				outline-offset: 2px;
 			}
 			.play {
 				display: flex;
@@ -374,7 +403,11 @@
 		<div class="play">
 			<div class="board-holder">
 				<div id="loader" class="loader" style="display: none;"></div>
-				<div id="board"></div>
+				<div class="board-wrap">
+					<div id="board"></div>
+					<button id="board-grip" class="board-grip" type="button" aria-label="resize the board"
+						title="drag to resize the board. double-tap to reset (arrow keys and Home work too)"></button>
+				</div>
 				<div id="result" class="result" role="status" aria-live="polite"><span id="result-text"></span><small id="result-why"></small></div>
 			</div>
 			<aside class="blog think" aria-labelledby="think-title">
@@ -435,6 +468,6 @@
 		<script type="module" src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js">
 			import { Chess } from 'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js';
 		</script>
-		<script type="module" src="/js/chess.js?v=6"></script>
+		<script type="module" src="/js/chess.js?v=7"></script>
 	</body>
 </html>

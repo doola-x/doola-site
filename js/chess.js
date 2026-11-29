@@ -401,6 +401,46 @@ function onSnapEnd() {
 	board.position(game.fen());
 }
 
+// ---- resizable board --------------------------------------------------------
+// chessboard.js sizes itself from the width of #board whenever board.resize()
+// runs, so resizing is: change that width, then call resize(). The size you pick
+// is remembered in this browser; double-tap the grip (or press Home) to reset.
+const BOARD_KEY = 'doola-board-size';
+const BOARD_MIN = 240;
+const boardEl = document.getElementById('board');
+
+function boardMax() {
+	return Math.min(900, window.innerWidth - 16);
+}
+
+function clampBoard(px) {
+	return Math.max(BOARD_MIN, Math.min(boardMax(), Math.round(px)));
+}
+
+// px === null goes back to the stylesheet default
+function setBoardWidth(px, save) {
+	boardEl.style.width = px === null ? '' : clampBoard(px) + 'px';
+	if (!save) return;
+	try {
+		if (px === null) localStorage.removeItem(BOARD_KEY);
+		else localStorage.setItem(BOARD_KEY, String(clampBoard(px)));
+	} catch (e) {
+		// no storage: the size just isn't remembered
+	}
+}
+
+function storedBoardWidth() {
+	try {
+		const v = parseInt(localStorage.getItem(BOARD_KEY), 10);
+		return Number.isFinite(v) ? v : null;
+	} catch (e) {
+		return null;
+	}
+}
+
+// apply a remembered size before the board is first drawn
+if (storedBoardWidth() !== null) setBoardWidth(storedBoardWidth(), false);
+
 var board = Chessboard('board', {
 	draggable: true,
 	pieceTheme: PIECE_THEME,
@@ -411,4 +451,65 @@ var board = Chessboard('board', {
 	dropOffBoard: 'snapback'
 });
 
-$(window).resize(board.resize);
+// redraw whenever #board changes width: window resizes and the grip alike
+let resizeQueued = false;
+new ResizeObserver(function () {
+	if (resizeQueued) return;
+	resizeQueued = true;
+	requestAnimationFrame(function () {
+		resizeQueued = false;
+		board.resize();
+	});
+}).observe(boardEl);
+
+// a remembered size might not fit a smaller window: re-clamp it
+window.addEventListener('resize', function () {
+	const w = storedBoardWidth();
+	if (w !== null) setBoardWidth(w, false);
+});
+
+const grip = document.getElementById('board-grip');
+let gripStart = null;
+grip.addEventListener('pointerdown', function (e) {
+	e.preventDefault();
+	grip.setPointerCapture(e.pointerId);
+	grip.classList.add('dragging');
+	gripStart = { x: e.clientX, y: e.clientY, w: boardEl.getBoundingClientRect().width, moved: false };
+});
+grip.addEventListener('pointermove', function (e) {
+	if (!gripStart) return;
+	// diagonal drag: follow whichever way the pointer moved further
+	const dx = e.clientX - gripStart.x, dy = e.clientY - gripStart.y;
+	if (Math.abs(dx) + Math.abs(dy) > 3) gripStart.moved = true;
+	setBoardWidth(gripStart.w + (Math.abs(dx) > Math.abs(dy) ? dx : dy), false);
+});
+// two quick taps without moving reset the size. Handled here rather than with
+// dblclick: capturing the pointer swallows dblclick, and phones rarely send it.
+let lastTap = 0;
+function endGrip() {
+	if (!gripStart) return;
+	const tapped = !gripStart.moved;
+	gripStart = null;
+	grip.classList.remove('dragging');
+	if (tapped) {
+		const now = Date.now();
+		if (now - lastTap < 400) {
+			lastTap = 0;
+			setBoardWidth(null, true);
+			return;
+		}
+		lastTap = now;
+		return;
+	}
+	setBoardWidth(boardEl.getBoundingClientRect().width, true);
+}
+grip.addEventListener('pointerup', endGrip);
+grip.addEventListener('pointercancel', endGrip);
+grip.addEventListener('keydown', function (e) {
+	const w = boardEl.getBoundingClientRect().width;
+	if (e.key === 'ArrowRight' || e.key === 'ArrowDown') setBoardWidth(w + 16, true);
+	else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') setBoardWidth(w - 16, true);
+	else if (e.key === 'Home') setBoardWidth(null, true);
+	else return;
+	e.preventDefault();
+});
