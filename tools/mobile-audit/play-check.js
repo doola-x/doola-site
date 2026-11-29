@@ -106,7 +106,11 @@ async function drag(page, from, to) {
 		check(panel.rows.length >= 2, `${panel.rows.length} candidate rows`);
 		check(panel.picked === 1, 'exactly one row marked played');
 
+		await page.mouse.move(1, 1);   // start outside, so moving onto the row really enters it
+		const restH = await page.$eval('.think', (e) => e.getBoundingClientRect().height);
 		await page.hover('#think-rows .cand:not(.empty)');
+		const hoverH = await page.$eval('.think', (e) => e.getBoundingClientRect().height);
+		check(Math.abs(hoverH - restH) < 0.5, `panel keeps its size while hovered (${restH.toFixed(1)} -> ${hoverH.toFixed(1)})`);
 		const hi = await page.$$eval('#board .think-hi', (n) => n.map((x) => x.dataset.square));
 		check(hi.length === 2, `hover highlights from/to squares (${hi.join(',')})`);
 		await page.mouse.move(5, 5);
@@ -132,6 +136,9 @@ async function drag(page, from, to) {
 		check(same('panel'), 'panel height identical in every state');
 		check(same('doc'), 'page height identical in every state');
 		check(same('boardTop'), 'board never moved');
+		const sizes = await page.evaluate(() => [document.querySelector('.think').getBoundingClientRect().height, document.getElementById('board').getBoundingClientRect().height].map(Math.round));
+		console.log(`    panel ${sizes[0]}px vs board ${sizes[1]}px`);
+		if (vp.width >= 900) check(sizes[0] <= sizes[1] + 40, 'panel about as tall as the board, not taller');
 		const structural = await page.evaluate(() => window.__structural);
 		check(structural === 0, `no elements added or removed in the panel (${structural})`);
 		await page.screenshot({ path: path.join(__dirname, 'shots', `play-${vp.width}-${theme}.png`), fullPage: true });

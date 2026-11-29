@@ -26,7 +26,7 @@ function preloadPieces() {
 }
 preloadPieces();
 
-// Give up on the engine after this long and show the resign modal. The server
+// Give up on the engine after this long and show "connection lost!". The server
 // answers in well under a second when healthy, so anything near this means it
 // is wedged, restarting, or unreachable.
 const ENGINE_TIMEOUT_MS = 10000;
@@ -45,9 +45,18 @@ function showSpinner(on) {
 	if (spinner) spinner.style.display = on ? "block" : "none";
 }
 
-function setResigns(on) {
-	const resigns = document.getElementById("resigns");
-	if (resigns) resigns.style.display = on ? "block" : "none";
+// The overlay speaks as the engine. Pass null to hide it.
+function showResult(text, why) {
+	const box = document.getElementById("result");
+	if (!box) return;
+	box.style.display = text ? "block" : "none";
+	document.getElementById("result-text").textContent = text || "";
+	document.getElementById("result-why").textContent = why || "";
+}
+
+// the engine never answered, or answered nonsense: the game can't go on
+function connectionLost() {
+	showResult("connection lost!", "the engine stopped answering. refresh to play again.");
 }
 
 // After your own drag, chessboard.js has already placed the piece on the target
@@ -60,25 +69,25 @@ function needsFullResync(move) {
 }
 
 function reportGameOver() {
-	if (!game.in_checkmate()) {
-		console.log('draw');
+	if (game.in_checkmate()) {
+		// game.turn() is the side that has been mated; the engine plays black
+		showResult(game.turn() === 'b' ? "i lose!" : "i win!", "checkmate");
 		return;
 	}
-	// game.turn() is the side that has been mated. "i resign!" is the engine
-	// talking, so only show it when the engine is the one that lost — popping
-	// it when you get mated would have it conceding a game it just won.
-	const engineMated = game.turn() === 'b';
-	console.log(engineMated ? 'engine checkmated' : 'you were checkmated');
-	if (engineMated) setResigns(true);
+	let why = "50-move rule";
+	if (game.in_stalemate()) why = "stalemate";
+	else if (game.in_threefold_repetition()) why = "threefold repetition";
+	else if (game.insufficient_material()) why = "not enough material to mate";
+	showResult("draw!", why);
 }
 
 function askEngine() {
 	waitingForEngine = true;
-	setResigns(false);          // clear any modal left over from a prior game
+	showResult(null);           // clear any overlay left over from a prior game
 	showSpinner(true);
 
 	// fetch has no native timeout — without this a wedged or unreachable
-	// server just hangs the spinner forever instead of resigning.
+	// server just hangs the spinner forever instead of saying so.
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), ENGINE_TIMEOUT_MS);
 
@@ -105,7 +114,7 @@ function askEngine() {
 		// .flags off it throws — so checkmate looked like a frozen board.
 		if (!data || data.length < 2) {
 			if (game.game_over()) reportGameOver();
-			else setResigns(true);
+			else connectionLost();
 			return;
 		}
 
@@ -117,7 +126,7 @@ function askEngine() {
 		});
 		if (move === null) {
 			console.error('engine sent an illegal move:', data, 'for', game.fen());
-			setResigns(true);
+			connectionLost();
 			return;
 		}
 
@@ -135,7 +144,7 @@ function askEngine() {
 		} else {
 			console.error('Error: ', error);
 		}
-		setResigns(true);
+		connectionLost();
 	})
 	.finally(() => {
 		clearTimeout(timer);
@@ -170,7 +179,6 @@ const slots = [...document.querySelectorAll('#think-rows [data-slot]')].map(func
 		row,
 		uci: null,
 		san: row.querySelector('.san'),
-		tags: row.querySelector('.tags'),
 		polFill: row.querySelector('.bar.pol i'),
 		polText: row.querySelector('.bar.pol span'),
 		oddFill: row.querySelector('.bar.odd i'),
@@ -189,8 +197,9 @@ function fillSlot(slot, c) {
 	if (!c) {
 		slot.uci = null;
 		row.classList.add('empty');
-		row.classList.remove('picked', 'policy-only');
+		row.classList.remove('picked', 'first', 'loses', 'policy-only');
 		row.removeAttribute('tabindex');
+		row.removeAttribute('title');
 		slot.san.textContent = '';
 		return;
 	}
@@ -198,19 +207,24 @@ function fillSlot(slot, c) {
 	slot.uci = c.uci;
 	row.classList.remove('empty');
 	row.classList.toggle('picked', !!c.picked);
+	const loses = hasValue && c.value < 0.02;
 	row.classList.toggle('policy-only', !hasValue);
+	row.classList.toggle('first', !!c.first_choice);
+	row.classList.toggle('loses', loses);
 	row.tabIndex = 0;
 	slot.san.textContent = c.san;
+	const replies = c.line && c.line.length > 1 ? c.line.slice(1).join(' ') : '';
 	const tags = [];
 	if (c.picked) tags.push('played');
 	if (c.first_choice) tags.push('policy\'s first choice');
-	if (hasValue && c.value < 0.02) tags.push('loses');
-	slot.tags.textContent = tags.join(' · ');
+	if (loses) tags.push('loses');
+	row.title = c.san + ': policy ' + pct(c.prior) + (hasValue ? ', odds ' + pct(c.value) : '') +
+		(replies ? ', expects ' + replies : '') + (tags.length ? ' (' + tags.join(', ') + ')' : '');
 	slot.polFill.style.width = Math.max(1, c.prior * 100) + '%';
-	slot.polText.textContent = 'policy ' + pct(c.prior);
+	slot.polText.textContent = pct(c.prior);
 	slot.oddFill.style.width = hasValue ? Math.max(1, c.value * 100) + '%' : '0';
-	slot.oddText.textContent = hasValue ? 'odds ' + pct(c.value) : '';
-	slot.line.textContent = c.line && c.line.length > 1 ? 'expects ' + c.line.slice(1).join(' ') : '';
+	slot.oddText.textContent = hasValue ? pct(c.value) : '';
+	slot.line.textContent = replies;
 }
 
 function renderThinking(trace, playedSan, moveNo) {
@@ -224,16 +238,16 @@ function renderThinking(trace, playedSan, moveNo) {
 	}
 	const first = cands.find(c => c.first_choice);
 	const picked = cands.find(c => c.picked);
-	const tail = (trace.depth ? ' ' + trace.depth + '-ply search' : '') + (trace.ms !== undefined ? ', ' + trace.ms + ' ms.' : '.');
+	const tail = ' (' + [trace.depth ? trace.depth + '-ply' : '', trace.ms !== undefined ? trace.ms + ' ms' : ''].filter(Boolean).join(', ') + ')';
 	let text;
 	if (trace.reason === 'eval veto' && first && picked) {
-		text = 'move ' + moveNo + ': the policy wanted ' + first.san + ', but the eval net gave it ' + pct(first.value) +
-			' odds against ' + pct(picked.value) + ' for ' + picked.san + ', so it played ' + picked.san + ' instead.';
+		text = 'move ' + moveNo + ': the policy wanted ' + first.san + ' (odds ' + pct(first.value) + '), the eval net vetoed it for ' +
+			picked.san + ' (' + pct(picked.value) + ').';
 	} else if (trace.mode === 'policy + eval') {
-		text = 'move ' + moveNo + ': played ' + playedSan + ', the policy\'s first choice. no other candidate was better by more than ' +
-			Math.round(trace.veto_margin * 100) + ' points of odds, so the eval net let it stand.';
+		text = 'move ' + moveNo + ': ' + playedSan + ', the policy\'s pick. nothing else beat it by ' +
+			Math.round(trace.veto_margin * 100) + '+ points of odds, so it stands.';
 	} else {
-		text = 'move ' + moveNo + ': played ' + playedSan + ', ' + (trace.reason === 'sampled' ? 'sampled from' : 'the top move of') + ' the policy.';
+		text = 'move ' + moveNo + ': ' + playedSan + ', ' + (trace.reason === 'sampled' ? 'sampled from' : 'the top move of') + ' the policy.';
 	}
 	summary.textContent = text + tail;
 }
@@ -271,7 +285,7 @@ function evalMessage(text) {
 function markEvalStale() {
 	if (evalOut.classList.contains('idle') || evalOut.classList.contains('stale')) return;
 	evalOut.classList.add('stale');
-	if (!evalOut.classList.contains('msg')) evalParts.when.textContent = 'before your last move';
+	if (!evalOut.classList.contains('msg')) evalParts.when.textContent = '(previous position)';
 }
 
 function formatScore(pv) {
@@ -319,7 +333,7 @@ function checkEval() {
 		evalOut.classList.remove('idle', 'msg', 'stale');
 		evalParts.score.textContent = formatScore(best);
 		evalParts.when.textContent = '';
-		evalParts.verdict.textContent = verdict(best) + ' (stockfish, depth ' + data.depth + ', white\'s view)';
+		evalParts.verdict.textContent = verdict(best) + ', depth ' + data.depth;
 		evalParts.pvs.forEach((li, i) => {
 			const pv = data.pvs[i];
 			li.textContent = pv ? formatScore(pv) + '  ' + uciLineToSan(fen, pv.moves, 6) : '';
