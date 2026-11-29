@@ -8,7 +8,7 @@
 		<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&display=swap" rel="stylesheet">
 		<link rel="icon" type="image/png" href="/img/ico.png" >
 		<meta name="viewport" content="width=device-width, initial-scale=1" >
-		<meta name="description" content="chess ai: a policy net trained on lichess games, an eval net, a minimax search and the c++ gui they play in. the project's living review page, embedded." >
+		<meta name="description" content="chess ai: a policy net trained on lichess games and fine-tuned on my own, an eval net, a minimax search and the c++ gui they play in. the project's living review page, embedded." >
 		<title>doola:chess ai</title>
 		<script defer src="/js/particles.js?v=2"></script>
 		<script src="/js/theme.js?v=2"></script>
@@ -154,6 +154,11 @@
 				color: #2b2f2a;
 				margin: 0 0 12px;
 			}
+			.section p a {
+				color: inherit;
+				text-decoration: underline;
+				text-underline-offset: 2px;
+			}
 			code.inl {
 				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 				font-size: 13px;
@@ -199,7 +204,7 @@
 			<div class="title">
 				<br>
 				<span class="blog-title">chess ai</span>
-				<p>a chess engine that learns to play like people before it learns to play well. a policy net trained on lichess games, an eval net trained on stockfish evals, a small search on top, and the c++ gui i play it in.</p>
+				<p>a chess engine that learns to play like people before it learns to play well. a policy net trained on lichess games and then fine-tuned on my own, an eval net trained on stockfish evals, a small search on top, and the c++ gui i play it in.</p>
 			</div>
 		</div>
 
@@ -220,12 +225,12 @@
 
 			<div class="section">
 				<h2>where it is going</h2>
-				<p>the base policy predicts the move a 1800+ rated lichess player would make, getting it right a little under half the time and in its top three about three times in four. next it gets fine tuned on my own games, then the minimax search gets replaced by puct, where the policy decides which moves are worth searching and the eval net judges them. after that, self play with a penalty for drifting away from how i play, so it gets stronger without stopping being me.</p>
+				<p>the base policy predicts the move a 1800+ rated lichess player would make, getting it right a little under half the time and in its top three about three times in four. fine-tuned on my chess.com games, it predicts my own move 56% of the time on months it never saw (the base manages 50%), and puts 92% on my usual move in my most common openings. it opens 1.d4 and answers 1.e4 with the sicilian, like i do, and that's the version playing on the <a href="/chess.html">chess page</a>. next is getting my middlegame into it, then the minimax search gets replaced by puct, where the policy decides which moves are worth searching and the eval net judges them. after that, self play with a penalty for drifting away from how i play, so it gets stronger without stopping being me.</p>
 			</div>
 
 			<div class="section">
 				<h2>what is missing</h2>
-				<p>no fine tune on my games yet, and the search is plain minimax, which gets slow past two plies. the eval net sits just under its own accuracy gate. the gui checks moves with its own simplified rules before the engine sees them, so a few legal moves can't be played from it.</p>
+				<p>the fine-tune mostly learned my openings: past move 8 it plays barely more like me than the base does, and my games stop in march 2026. the search is plain minimax, which gets slow past two plies. the eval net sits just under its own accuracy gate. the gui checks moves with its own simplified rules before the engine sees them, so a few legal moves can't be played from it.</p>
 			</div>
 
 			<div class="section">
