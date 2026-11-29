@@ -1,6 +1,10 @@
 import { Chess } from 'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js';
 
 const ENGINE_URL = 'https://doola.dev/inference';
+// Stockfish evals from Lichess's cloud cache. Only called when you press
+// "check my eval" -- never automatically -- and one request at a time, which is
+// what Lichess asks of API users. CORS is open, so the browser calls it directly.
+const CLOUD_EVAL_URL = 'https://lichess.org/api/cloud-eval';
 
 // The library default is the RELATIVE path "img/chesspieces/wikipedia/...",
 // which resolves against the page URL rather than the site root. Every other
@@ -81,7 +85,8 @@ function askEngine() {
 	fetch(ENGINE_URL, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ fen: game.fen() }),
+		// explain: the server also sends how it chose the move (older servers ignore it)
+		body: JSON.stringify({ fen: game.fen(), explain: true }),
 		signal: controller.signal
 	})
 	.then(response => {
@@ -90,7 +95,10 @@ function askEngine() {
 		}
 		return response.json();
 	})
-	.then(data => {
+	.then(reply => {
+		// New servers answer {move, trace}; older ones just the move.
+		const data = reply && !Array.isArray(reply) && typeof reply === 'object' ? reply.move : reply;
+		const trace = reply && reply.trace ? reply.trace : null;
 		// The server sends "" when the game is over, it has no legal move,
 		// or the FEN was rejected. Without this we build
 		// "undefined-undefined", game.move() returns null, and reading
@@ -118,6 +126,7 @@ function askEngine() {
 		// state instead — that way the board can never drift from the rules
 		// engine, and castling/promotion/en passant need no special case.
 		board.position(game.fen());
+		renderThinking(trace, move.san, Math.ceil(game.history().length / 2));
 		if (game.game_over()) reportGameOver();
 	})
 	.catch(error => {
@@ -132,8 +141,176 @@ function askEngine() {
 		clearTimeout(timer);
 		waitingForEngine = false;
 		showSpinner(false);
+		syncCheckButton();
 	});
 }
+
+// ---- reasoning panel -------------------------------------------------------
+// Everything shown here comes from the server or Lichess, so it is set as text,
+// never as HTML.
+
+function el(tag, cls, text) {
+	const e = document.createElement(tag);
+	if (cls) e.className = cls;
+	if (text !== undefined) e.textContent = text;
+	return e;
+}
+
+function pct(x) {
+	return Math.round(x * 100) + '%';
+}
+
+function highlight(uci) {
+	document.querySelectorAll('#board .think-hi').forEach(sq => sq.classList.remove('think-hi'));
+	if (!uci) return;
+	[uci.slice(0, 2), uci.slice(2, 4)].forEach(function (sq) {
+		const node = document.querySelector('#board [data-square="' + sq + '"]');
+		if (node) node.classList.add('think-hi');
+	});
+}
+
+function renderThinking(trace, playedSan, moveNo) {
+	const summary = document.getElementById('think-summary');
+	const rows = document.getElementById('think-rows');
+	rows.textContent = '';
+	highlight(null);
+	if (!summary) return;
+	if (!trace || !trace.candidates || !trace.candidates.length) {
+		summary.textContent = 'move ' + moveNo + ': played ' + playedSan + '. the server did not send its reasoning for this one.';
+		return;
+	}
+	const cands = trace.candidates;
+	const first = cands.find(c => c.first_choice);
+	const picked = cands.find(c => c.picked);
+	const tail = (trace.depth ? ' ' + trace.depth + '-ply search' : '') + (trace.ms !== undefined ? ', ' + trace.ms + ' ms.' : '.');
+	let text;
+	if (trace.reason === 'eval veto' && first && picked) {
+		text = 'move ' + moveNo + ': the policy wanted ' + first.san + ', but the eval net gave it ' + pct(first.value) +
+			' odds against ' + pct(picked.value) + ' for ' + picked.san + ', so it played ' + picked.san + ' instead.';
+	} else if (trace.mode === 'policy + eval') {
+		text = 'move ' + moveNo + ': played ' + playedSan + ', the policy\'s first choice. no other candidate was better by more than ' +
+			Math.round(trace.veto_margin * 100) + ' points of odds, so the eval net let it stand.';
+	} else {
+		text = 'move ' + moveNo + ': played ' + playedSan + ', ' + (trace.reason === 'sampled' ? 'sampled from' : 'the top move of') + ' the policy.';
+	}
+	summary.textContent = text + tail;
+
+	cands.forEach(function (c) {
+		const row = el('div', 'cand' + (c.picked ? ' picked' : ''));
+		row.setAttribute('role', 'listitem');
+		row.tabIndex = 0;
+		row.appendChild(el('span', 'san', c.san));
+		const tags = [];
+		if (c.picked) tags.push('played');
+		if (c.first_choice) tags.push('policy\'s first choice');
+		if (c.value !== null && c.value !== undefined && c.value < 0.02) tags.push('loses');
+		row.appendChild(el('span', 'tags', tags.join(' \u00b7 ')));
+
+		const pol = el('div', 'bar pol');
+		const pi = el('i'); pi.style.width = Math.max(1, c.prior * 100) + '%';
+		pol.append(pi, el('span', '', 'policy ' + pct(c.prior)));
+		row.appendChild(pol);
+		if (c.value !== null && c.value !== undefined) {
+			const odd = el('div', 'bar odd');
+			const oi = el('i'); oi.style.width = Math.max(1, c.value * 100) + '%';
+			odd.append(oi, el('span', '', 'odds ' + pct(c.value)));
+			row.appendChild(odd);
+		}
+		if (c.line && c.line.length > 1) row.appendChild(el('span', 'line', 'expects ' + c.line.slice(1).join(' ')));
+
+		row.addEventListener('mouseenter', () => highlight(c.uci));
+		row.addEventListener('focus', () => highlight(c.uci));
+		row.addEventListener('mouseleave', () => highlight(null));
+		row.addEventListener('blur', () => highlight(null));
+		rows.appendChild(row);
+	});
+}
+
+// ---- check my eval (Lichess cloud, on demand only) --------------------------
+
+let evalInFlight = false;
+let evalCooldownUntil = 0;
+
+function syncCheckButton() {
+	const btn = document.getElementById('check-eval');
+	if (!btn) return;
+	btn.disabled = evalInFlight || waitingForEngine || Date.now() < evalCooldownUntil;
+}
+
+function clearEval(note) {
+	const out = document.getElementById('eval-out');
+	if (out) out.textContent = note || '';
+}
+
+function formatScore(pv) {
+	if (pv.mate !== undefined) return (pv.mate > 0 ? '#' : '#-') + Math.abs(pv.mate);
+	const p = pv.cp / 100;
+	return (p > 0 ? '+' : '') + p.toFixed(2);
+}
+
+function verdict(pv) {
+	if (pv.mate !== undefined) return (pv.mate > 0 ? 'white' : 'black') + ' has a forced mate';
+	const p = Math.abs(pv.cp) / 100, side = pv.cp > 0 ? 'white' : 'black';
+	if (p < 0.3) return 'roughly equal';
+	if (p < 1) return side + ' is slightly better';
+	if (p < 2.5) return side + ' is better';
+	return side + ' is winning';
+}
+
+function uciLineToSan(fen, uciMoves, max) {
+	const g = new Chess(fen), out = [];
+	for (const u of uciMoves.split(' ').slice(0, max)) {
+		const m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+		if (!m) break;
+		out.push(m.san);
+	}
+	return out.join(' ');
+}
+
+function checkEval() {
+	if (evalInFlight || waitingForEngine) return;
+	const fen = game.fen();
+	const out = document.getElementById('eval-out');
+	evalInFlight = true;
+	syncCheckButton();
+	out.textContent = 'asking lichess...';
+
+	fetch(CLOUD_EVAL_URL + '?multiPv=3&fen=' + encodeURIComponent(fen))
+	.then(res => {
+		if (res.status === 404) throw { kind: 'miss' };
+		if (res.status === 429) throw { kind: 'slow' };
+		if (!res.ok) throw { kind: 'down' };
+		return res.json();
+	})
+	.then(data => {
+		if (game.fen() !== fen) return;          // you moved meanwhile; it no longer applies
+		out.textContent = '';
+		const best = data.pvs[0];
+		out.appendChild(el('span', 'score', formatScore(best)));
+		out.appendChild(el('span', '', verdict(best) + ' (stockfish, depth ' + data.depth + ', white\'s view)'));
+		const ol = el('ol');
+		data.pvs.forEach(pv => ol.appendChild(el('li', '', formatScore(pv) + '  ' + uciLineToSan(fen, pv.moves, 6))));
+		out.appendChild(ol);
+	})
+	.catch(err => {
+		if (game.fen() !== fen) return;
+		if (err.kind === 'miss') {
+			out.textContent = 'lichess has no cloud eval for this position. its cache only covers positions people have already analysed, mostly openings, so it runs out after the first several moves.';
+		} else if (err.kind === 'slow') {
+			evalCooldownUntil = Date.now() + 60000;
+			setTimeout(syncCheckButton, 60500);
+			out.textContent = 'lichess asked us to slow down. the button wakes up again in a minute.';
+		} else {
+			out.textContent = 'could not reach lichess right now.';
+		}
+	})
+	.finally(() => {
+		evalInFlight = false;
+		syncCheckButton();
+	});
+}
+
+document.getElementById('check-eval').addEventListener('click', checkEval);
 
 function onDragStart(source, piece) {
 	// Replaces the old `if (piece.startsWith('w'))` wrapper around the fetch.
@@ -152,6 +329,7 @@ function onDrop(source, target, piece) {
 	});
 	// illegal move
 	if (move === null) return 'snapback';
+	clearEval();
 
 	// onSnapEnd fires after the drag animation settles; tell it whether this
 	// move needs a redraw at all.
@@ -162,6 +340,7 @@ function onDrop(source, target, piece) {
 		return;
 	}
 	askEngine();
+	syncCheckButton();
 }
 
 function onSnapEnd() {
