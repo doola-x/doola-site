@@ -81,6 +81,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+/* wide tables and diagrams scroll inside their own box on phones instead of widening the page */
+.scroll{overflow-x:auto}
 pre.mermaid{background:var(--card);min-width:520px;text-align:center}
 .tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 6px}
 .tree div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
@@ -103,11 +105,11 @@ footer{color:var(--mute);font-size:14px}
 
 <header class="band hero"><div class="wrap">
   <h1>What changed in the chess AI, apart from the data</h1>
-  <p style="margin-top:14px">The working tree now has a new board encoding, two networks with their trainers, a base policy that passes both its gates mid-training, engines that play from the policy, the eval net or both at any search depth, a server that keeps one game per connection, and a GUI that talks UCI. The data pipeline (Lichess and eval sharding) is left out here. Updated 28 Nov 2026, 19:25.</p>
+  <p style="margin-top:14px">The working tree now has a new board encoding, two networks with their trainers, a base policy that passes both its gates, a version fine-tuned on my own games that now plays on doola.dev, engines that play from the policy, the eval net or both at any search depth, a server that keeps one game per connection, and a GUI that talks UCI. The data pipeline (Lichess and eval sharding) is left out here. Updated 29 Nov 2026, afternoon.</p>
   <div class="figs">
-    <div><b>46.4%</b><span>base policy top-1 at step 32k (gate 40%)</span></div>
-    <div><b>74.8%</b><span>base policy top-3 (gate 70%)</span></div>
-    <div><b>8.35 s</b><span>per depth-3 move, 85% of it in the eval net's convs</span></div>
+    <div><b>48.7%</b><span>base policy top-1, finished (gate 40%; top-3 77.1%)</span></div>
+    <div><b>56.1%</b><span>fine-tuned top-1 on my held-out games (base 50.1%)</span></div>
+    <div><b>92%</b><span>probability on my usual opening move (base 40%)</span></div>
     <div><b>0.846</b><span>eval-net sign agreement (gate 0.85)</span></div>
   </div>
   <div class="path" aria-label="Path a move takes">
@@ -122,12 +124,13 @@ footer{color:var(--mute);font-size:14px}
 </div></header>
 
 <nav class="scroll" aria-label="Sections">
-  <a href="#log">Session log</a><a href="#baserun">Base run</a><a href="#playing">Playing</a><a href="#flow">Inference flow</a><a href="#encoding">Encoding</a><a href="#nets">Networks</a><a href="#training">Trainers</a><a href="#search">Search</a><a href="#server">Server</a><a href="#gui">GUI</a><a href="#wiring">Config and commands</a><a href="#next">Next steps</a>
+  <a href="#log">Session log</a><a href="#baserun">Base run</a><a href="#finetune">Fine-tune</a><a href="#playing">Playing</a><a href="#flow">Inference flow</a><a href="#encoding">Encoding</a><a href="#nets">Networks</a><a href="#training">Trainers</a><a href="#search">Search</a><a href="#server">Server</a><a href="#gui">GUI</a><a href="#wiring">Config and commands</a><a href="#next">Next steps</a>
 </nav>
 
 <section class="band" id="log"><div class="wrap two">
   <div>
-    <h2>Session log, 28 Nov 2026</h2>
+    <h2>Session log</h2>
+    <h3>28 Nov 2026</h3>
     <p>What happened and what was decided, in order. Times are CST.</p>
     <table class="stack">
       <thead><tr><th>When</th><th>What</th><th>Outcome</th></tr></thead>
@@ -142,25 +145,41 @@ footer{color:var(--mute);font-size:14px}
         <tr><td>~19:00</td><td>Made checkpoints playable</td><td><code>PolicyEngine</code>, <code>--base</code>, veto margin, <code>play_snapshot.pth</code></td></tr>
         <tr><td>~19:10</td><td>General search depth</td><td>Depth 1–4, recommended cap 3. Depth 3 too slow to enjoy.</td></tr>
         <tr><td>~19:20</td><td>Profiled depth 3</td><td>The net is 85% of the time. Policy pruning proposed, not built yet.</td></tr>
+        <tr><td>21:23</td><td>Base run finished</td><td>74,218 steps. Held-out top-1 48.7%, top-3 77.1%</td></tr>
+      </tbody>
+    </table>
+    <h3>29 Nov 2026</h3>
+    <table class="stack">
+      <thead><tr><th>When</th><th>What</th><th>Outcome</th></tr></thead>
+      <tbody>
+        <tr><td>~11:00</td><td>Re-timed depth 3 with the GPU free</td><td>0.8–1.5 s per move on MPS (CPU 4–7 s). Playable.</td></tr>
+        <tr><td>11:06</td><td>Deployed base step 74k to doola.dev</td><td>Weights only; the server had step 48k from mid-run</td></tr>
+        <tr><td>~11:30</td><td>Reasoning panel on the play page</td><td><code>/inference</code> gained an opt-in <code>explain</code>; the page shows candidates, odds and the expected reply. Plus on-demand "check my eval" (Lichess cloud)</td></tr>
+        <tr><td>~11:35</td><td>Live panel stayed empty</td><td>Cloudflare served the old <code>chess.js</code> to module-script requests. Fixed by versioning the URL (<code>?v=</code>)</td></tr>
+        <tr><td>~12:00</td><td>Panel made fixed-size</td><td>No page jumps; later reworked into a compact table the height of the board</td></tr>
+        <tr><td>12:43</td><td>Fine-tune sweep on my games</td><td>Three learning rates; lr 1e-4 picked. See <a href="#finetune">fine-tune</a></td></tr>
+        <tr><td>14:08</td><td>Fine-tuned model deployed</td><td>doola.dev now opens 1.d4 and answers 1.e4 with the Sicilian</td></tr>
+        <tr><td>Afternoon</td><td>Play page polish</td><td>"i win!" / "i lose!" / "draw!" instead of "i resign!", a resizable board, and a Lichess analysis-board link when the cloud has no eval</td></tr>
       </tbody>
     </table>
   </div>
   <div>
     <h3 style="margin-top:0">Open questions for you</h3>
-    <p><b>Policy pruning at every ply?</b> It's estimated to make depth 3 10–15× faster, at the cost of never considering replies the policy ranks low. See <a href="#flow">inference flow</a>.</p>
+    <p><b>The middlegame gap.</b> The fine-tune learned my openings (+20 points) but barely my middlegame (+2.5). Weight later moves, or get more games? See <a href="#finetune">fine-tune</a>.</p>
+    <p><b>Fetch my newer games?</b> The data stops at March 2026, about 8 months short. <code>scripts/fetch_games.py</code> would ask chess.com for them by username.</p>
+    <p><b>Policy pruning at every ply?</b> Less urgent now that depth 3 takes about a second on the GPU, but still the first step toward PUCT.</p>
     <p><b>Eval gate at 0.846 against 0.85.</b> Train a little more, or accept it?</p>
-    <p><b>After the base run (about 21:20):</b> fine-tune on your 6,731 chess.com games, or build the PUCT harness first?</p>
-    <p><b>Uncommitted work.</b> Nothing from today is committed yet, and <code>build</code> is a tracked binary that was recompiled.</p>
+    <p><b>En-passant FENs.</b> A FEN that leaves out the en-passant square after a double pawn push shifts the policy (Sicilian 84% → 60%). The play page always includes it; other clients might not.</p>
     <p class="note">This page is the running record. Ask Claude to add to it as you go.</p>
   </div>
 </div></section>
 
 <section class="band" id="baserun"><div class="wrap two">
   <div>
-    <h2>The base policy passed both gates in its first epoch</h2>
+    <h2>The base policy passed both gates in its first epoch and finished at 48.7%</h2>
     <p class="files">Run: <code>scripts/run_base.sh</code> (new). Log: <code>logs/base_train_1128_1748.log</code>. Output: <code>models/base/</code></p>
     <p><b>Data.</b> Streamed from <code>lichess_db_standard_rated_2025-10.pgn.zst</code>. The 30 GB dump never touched the disk; it was read until 10M positions were kept. Only games with both players rated 1800+ and no bullet were used, and a quarter of their positions were sampled. That gives 21 shards of 500k positions, about 134 bytes each.</p>
-    <p><b>Run.</b> 9.5M training positions, 2 epochs, 74,218 steps at batch 256, about 1,500 positions/s on MPS. Expected to finish around 21:20. It runs under <code>caffeinate</code> with a PID file, so the Mac stays awake and the run can be stopped cleanly.</p>
+    <p><b>Run.</b> 9.5M training positions, 2 epochs, 74,218 steps at batch 256, about 1,500 positions/s on MPS. It finished at 21:23 on 28 Nov; <code>base_best.pth</code> is the last check, step 74,000. It runs under <code>caffeinate</code> with a PID file, so the Mac stays awake and the run can be stopped cleanly.</p>
     <p><b>The restart.</b> The trainer holds out the <em>last</em> shards for validation. With <code>val_shards=1</code> that was the 1,197-position remainder, so every check measured only about 1,000 positions and <code>base_best.pth</code> was picked on noise. With <code>val_shards=2</code> each check uses about 51,000 positions from a full shard.</p>
 <pre>tail -f logs/base_train_1128_1748.log
 python3 scripts/progress.py
@@ -169,8 +188,65 @@ kill $(cat logs/base_run.pid)</pre>
   <div>
     <h3 style="margin-top:0">Held-out accuracy by step</h3>
     <div class="fig" id="cBase"><svg></svg></div>
-    <p class="cap">Validation every 2,000 steps on ~51k positions. The dashed lines are the gates. The learning rate is still near its peak, so more gain is likely as it decays.</p>
+    <p class="cap">Validation every 2,000 steps on ~51k positions. The dashed lines are the gates. The second epoch starts at step 37k; the last 10k steps added only about 0.1 points, as the learning rate reached its floor.</p>
   </div>
+</div></section>
+
+<section class="band" id="finetune"><div class="wrap">
+  <h2>Fine-tuned on my games, it learned my repertoire but not yet my middlegame</h2>
+  <p class="files">New: <code>configs/me.yaml</code>, <code>scripts/run_me_sweep.sh</code>, <code>scripts/eval_policy.py</code>, <code>scripts/style_probe.py</code>. Output: <code>models/me/base_best.pth</code> (live on doola.dev since 29 Nov, 14:08)</p>
+  <div class="two">
+    <div>
+      <p><b>Data.</b> 6,731 of my chess.com games, September 2023 to March 2026, with me on each side about equally. Only my own moves, every position, bullet left out. Trained on everything up to January 2026 (183,322 positions from 5,760 games); <b>held out February–March 2026</b> (13,824 positions, 416 games), so the score is how well it predicts the games I played next.</p>
+      <p><b>Run.</b> Start from the base policy (<code>training.init_from</code>), four passes, three learning rates, about ten minutes each on MPS. The best checkpoint by held-out loss is kept, which doubles as early stopping. The gate in <code>etc/progress.md</code>: beat the base model on the held-out months.</p>
+      <p><b>Picked: lr 1e-4.</b> lr 3e-4 matched it on loss but began overfitting in its second pass and forgot more; lr 3e-5 forgot least but learned least.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Where the gain is, by move number</h3>
+      <div class="bars" aria-label="Top-1 accuracy by phase, base against fine-tuned">
+        <div class="r"><span>1–8, base</span><span class="t"><i style="width:53.4%"></i></span><span class="v">53.4%</span></div>
+        <div class="r"><span>1–8, tuned</span><span class="t"><i class="a" style="width:73.8%"></i></span><span class="v">73.8%</span></div>
+        <div class="r"><span>9–20, base</span><span class="t"><i style="width:48.7%"></i></span><span class="v">48.7%</span></div>
+        <div class="r"><span>9–20, tuned</span><span class="t"><i class="a" style="width:51.2%"></i></span><span class="v">51.2%</span></div>
+        <div class="r"><span>21–40, base</span><span class="t"><i style="width:48.5%"></i></span><span class="v">48.5%</span></div>
+        <div class="r"><span>21–40, tuned</span><span class="t"><i class="a" style="width:49.6%"></i></span><span class="v">49.6%</span></div>
+        <div class="r"><span>41+, base</span><span class="t"><i style="width:51.7%"></i></span><span class="v">51.7%</span></div>
+        <div class="r"><span>41+, tuned</span><span class="t"><i class="a" style="width:51.1%"></i></span><span class="v">51.1%</span></div>
+      </div>
+      <p class="cap">Top-1 on the held-out months (base step 74k against lr 1e-4). +20.4 points in the opening, +2.5 in the middlegame, about nothing after move 20.</p>
+    </div>
+  </div>
+  <h3>The sweep</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Model</th><th class="n">My games: loss</th><th class="n">top-1</th><th class="n">top-3</th><th class="n">Lichess: loss</th><th class="n">top-1</th><th class="n">top-3</th><th class="n">Best step</th></tr></thead>
+    <tbody>
+      <tr><td>Base, no fine-tune</td><td class="n">1.540</td><td class="n">50.1%</td><td class="n">79.1%</td><td class="n">1.608</td><td class="n">48.7%</td><td class="n">77.1%</td><td class="n">—</td></tr>
+      <tr><td>lr 3e-5</td><td class="n">1.407</td><td class="n">55.4%</td><td class="n">81.0%</td><td class="n">1.697</td><td class="n">47.2%</td><td class="n">76.1%</td><td class="n">2,600</td></tr>
+      <tr><td><b>lr 1e-4 (picked)</b></td><td class="n"><b>1.384</b></td><td class="n"><b>56.1%</b></td><td class="n">81.3%</td><td class="n">1.743</td><td class="n">46.8%</td><td class="n">75.8%</td><td class="n">2,100</td></tr>
+      <tr><td>lr 3e-4</td><td class="n">1.380</td><td class="n">56.0%</td><td class="n">81.5%</td><td class="n">1.769</td><td class="n">46.3%</td><td class="n">75.2%</td><td class="n">1,400</td></tr>
+    </tbody>
+  </table></div>
+  <p class="cap">"Lichess" is the forgetting check: held-out general positions from the base run. Specialising costs about 2 points there, which the KL term in <code>etc/rl_design.md</code> is meant to manage later.</p>
+  <h3>Does it play like me? My 12 most common opening positions</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Position</th><th>To move, reached</th><th>I played</th><th>Base's top move</th><th class="n">Base: P(mine)</th><th>Tuned top move</th><th class="n">Tuned: P(mine)</th></tr></thead>
+    <tbody>
+        <tr><td>(start)</td><td>white, 221×</td><td>d4 220, d3 1</td><td>e4</td><td class="n">29%</td><td>d4</td><td class="n"><b>98%</b></td></tr>
+        <tr><td>1. e4</td><td>black, 118×</td><td>c5 115, e6 2, d5 1</td><td>e5</td><td class="n">26%</td><td>c5</td><td class="n"><b>84%</b></td></tr>
+        <tr><td>1. d4 d5</td><td>white, 103×</td><td>c4 102, c3 1</td><td>c4</td><td class="n">45%</td><td>c4</td><td class="n"><b>99%</b></td></tr>
+        <tr><td>1. d4</td><td>black, 69×</td><td>d5 63, Nf6 6</td><td>d5</td><td class="n">36%</td><td>d5</td><td class="n"><b>97%</b></td></tr>
+        <tr><td>1. e4 c5 2. Nf3</td><td>black, 56×</td><td>Nc6 56</td><td>Nc6</td><td class="n">40%</td><td>Nc6</td><td class="n"><b>94%</b></td></tr>
+        <tr><td>1. d4 Nf6</td><td>white, 36×</td><td>c4 36</td><td>c4</td><td class="n">50%</td><td>c4</td><td class="n"><b>97%</b></td></tr>
+        <tr><td>1. d4 d5 2. c4 c6</td><td>white, 29×</td><td>Nc3 29</td><td>Nc3</td><td class="n">61%</td><td>Nc3</td><td class="n"><b>85%</b></td></tr>
+        <tr><td>1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4</td><td>black, 28×</td><td>e5 28</td><td>e5</td><td class="n">27%</td><td>e5</td><td class="n"><b>96%</b></td></tr>
+        <tr><td>1. e4 c5 2. Nf3 Nc6 3. d4</td><td>black, 27×</td><td>cxd4 27</td><td>cxd4</td><td class="n">97%</td><td>cxd4</td><td class="n"><b>98%</b></td></tr>
+        <tr><td>1. d4 d5 2. c4 Nf6</td><td>white, 24×</td><td>cxd5 24</td><td>Nc3</td><td class="n">24%</td><td>cxd5</td><td class="n"><b>86%</b></td></tr>
+        <tr><td>1. d4 d5 2. c4</td><td>black, 23×</td><td>c6 22, Nf6 1</td><td>e6</td><td class="n">28%</td><td>c6</td><td class="n"><b>93%</b></td></tr>
+        <tr><td>1. d4 d5 2. c4 c6 3. Nc3 Nf6</td><td>white, 22×</td><td>Bg5 18, Nf3 4</td><td>Nf3</td><td class="n">19%</td><td>Bg5</td><td class="n"><b>76%</b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="cap">From the held-out months only. Averaged over these positions, the base model puts 40% on my usual move; the fine-tune puts 92%. It also picked up my less common choices: 4.cxd5 (base 24%) and 6.Bg5 (base 19%).</p>
+  <p class="note">Next for style: train with extra weight on positions after move 8 so the repertoire stops dominating, and add the roughly 8 months of games since March 2026.</p>
 </div></section>
 
 <section class="band" id="playing"><div class="wrap two">
@@ -180,13 +256,13 @@ kill $(cat logs/base_run.pid)</pre>
     <p><b>Policy only</b> (<code>--base</code>) plays the move the policy rates most likely, in about 8 ms. It plays real openings (1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5; 1.d4 d5 2.c4 c6) and takes a hanging queen with 98% confidence. Nothing checks its moves, so it can blunder the way a human would.</p>
     <p><b>Policy plus eval</b> (<code>--base</code> with <code>--eval</code>): the policy's top 5 moves go to the eval engine's minimax. The policy's first choice stands unless another candidate's worst case is better by more than <code>--veto-margin</code> (0.05).</p>
     <p class="note">Why the margin: in the opening every candidate scores 0.49–0.50, so with no margin the eval net overrode the policy's 1.e4 e5 on noise and played 1…d5. With the margin, 1…e5 stands, and moves that allow Qxf7# (scored 0.00) are still rejected.</p>
-    <p><b>Snapshot.</b> Training rewrites <code>base_best.pth</code> at every check, so the server reads a copy, <code>play_snapshot.pth</code> (currently step 22k). To refresh it: <code>cp models/base/base_best.pth models/base/play_snapshot.pth</code>.</p>
+    <p><b>Checkpoints.</b> <code>models/base/base_best.pth</code> is the general Lichess policy; <code>models/me/base_best.pth</code> is the one fine-tuned on my games, and the one doola.dev plays. With training finished, the GPU is free again: depth 3 takes 0.8–1.5 s per move on MPS. (The old <code>play_snapshot.pth</code> copy is no longer needed.)</p>
   </div>
   <div>
 <pre>.venv/bin/python run_server.py \
-  --base models/base/play_snapshot.pth \
+  --base models/me/base_best.pth \
   --eval models/eval/eval_best.pth \
-  --depth 2 --device cpu
+  --depth 3
 ./build</pre>
     <table class="stack">
       <thead><tr><th>Flag</th><th>Controls</th><th>Default</th></tr></thead>
@@ -195,7 +271,7 @@ kill $(cat logs/base_run.pid)</pre>
         <tr><td><code>--top-k</code></td><td>Policy moves the eval net checks</td><td>5</td></tr>
         <tr><td><code>--veto-margin</code></td><td>Gap needed to override the policy</td><td>0.05</td></tr>
         <tr><td><code>--temperature</code></td><td>0 plays the top move; above 0 samples</td><td>0</td></tr>
-        <tr><td><code>--device</code></td><td><code>cpu</code> while training holds the GPU (7.6 ms against 152 ms on MPS)</td><td>auto</td></tr>
+        <tr><td><code>--device</code></td><td><code>cpu</code> only while a training run holds the GPU</td><td>auto</td></tr>
       </tbody>
     </table>
     <p class="cap">Training configs live in <code>configs/*.yaml</code>, with fields defined in <code>chess_ai/config.py</code>. Play settings are flags only, read when the server starts.</p>
@@ -455,16 +531,16 @@ send(sock, line.c_str(), line.length(), 0);</pre>
 <pre>score(move) = Q(move) + c · P_style(move) · √N_parent / (1 + N(move))
 L_policy    = CE(policy, visit_dist) + β · KL(policy ‖ policy_me)</pre>
   <div class="next">
-    <div><b>Done · Base policy</b><p>Shards built, both gates passed at step 12k. The run finishes around 21:20.</p></div>
-    <div><b>1 · Policy pruning</b><p>Prune with the policy at every ply. Makes depth 3 playable and starts the PUCT work.</p></div>
-    <div><b>2 · Your games</b><p>6,731 chess.com games are already in <code>data/raw_data</code>. Shard them with <code>--player doolasux</code>, then fine-tune with <code>init_from</code>.</p></div>
-    <div><b>3 · PUCT harness</b><p>Replace minimax. The policy chooses what to search, the eval net judges it.</p></div>
+    <div><b>Done · Base policy</b><p>48.7% top-1, 77.1% top-3 on held-out Lichess positions.</p></div>
+    <div><b>Done · Fine-tune on me</b><p>56.1% top-1 on my held-out months, live on doola.dev. Mostly my openings so far.</p></div>
+    <div><b>1 · Middlegame style</b><p>Weight later moves, add the missing 2026 games, or both.</p></div>
+    <div><b>2 · PUCT harness</b><p>Replace minimax, starting with policy pruning at every ply.</p></div>
     <div><b>Open · Eval gate</b><p>0.846 against 0.85. A little more training, or accept it.</p></div>
   </div>
 </div></section>
 
 <footer class="band"><div class="wrap">
-  <p>Left out as training data: <code>chess_ai/data/lichess.py</code>, <code>evals.py</code>, <code>shards.py</code>, the <code>--mode lichess / evals</code> options in <code>process_data.py</code>, <code>scripts/fetch_games.py</code>, the <code>zstandard</code> requirement and the <code>data/shards/</code> gitignore line. Nothing here is committed yet. Figures come from <code>models/eval/metrics.jsonl</code>, <code>logs/base_train_1128_1748.log</code>, the model code and profiles run in this session.</p>
+  <p>Left out as training data: <code>chess_ai/data/lichess.py</code>, <code>evals.py</code>, <code>shards.py</code>, the <code>--mode lichess / evals</code> options in <code>process_data.py</code>, <code>scripts/fetch_games.py</code>, the <code>zstandard</code> requirement and the <code>data/shards/</code> gitignore line. Nothing here is committed yet. Figures come from <code>models/eval/metrics.jsonl</code>, <code>logs/base_train_1128_1748.log</code>, <code>logs/me_sweep_1129_1243.jsonl</code>, <code>logs/me_style_probe_1129.json</code>, the model code and profiles run in these sessions.</p>
 </div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
@@ -542,14 +618,14 @@ L_policy    = CE(policy, visit_dist) + β · KL(policy ‖ policy_me)</pre>
     h += `<text x="${x(15600)}" y="${y(0.6045) - 10}" text-anchor="end" style="fill:var(--acc)">train loss</text>`;
     s.innerHTML = h;
   };
-  const bv = [[2000,0.346,0.599],[4000,0.375,0.640],[6000,0.391,0.662],[8000,0.405,0.678],[10000,0.415,0.687],[12000,0.424,0.700],[14000,0.430,0.709],[16000,0.433,0.715],[18000,0.439,0.723],[20000,0.443,0.724],[22000,0.447,0.729],[24000,0.454,0.734],[26000,0.455,0.739],[28000,0.459,0.741],[30000,0.460,0.745],[32000,0.464,0.748]];
+  const bv = [[2000,0.346,0.599],[4000,0.375,0.640],[6000,0.391,0.662],[8000,0.405,0.678],[10000,0.415,0.687],[12000,0.424,0.700],[14000,0.430,0.709],[16000,0.433,0.715],[18000,0.439,0.723],[20000,0.443,0.724],[22000,0.447,0.729],[24000,0.454,0.734],[26000,0.455,0.739],[28000,0.459,0.741],[30000,0.460,0.745],[32000,0.464,0.748],[34000,0.465,0.751],[36000,0.469,0.752],[38000,0.467,0.753],[40000,0.469,0.754],[42000,0.470,0.756],[44000,0.474,0.759],[46000,0.475,0.760],[48000,0.476,0.762],[50000,0.479,0.764],[52000,0.479,0.763],[54000,0.479,0.764],[56000,0.483,0.767],[58000,0.482,0.768],[60000,0.485,0.769],[62000,0.486,0.769],[64000,0.486,0.769],[66000,0.485,0.770],[68000,0.485,0.770],[70000,0.486,0.771],[72000,0.487,0.771],[74000,0.487,0.771]];
   const drawBase = () => {
     const s = document.querySelector("#cBase svg"), W = s.clientWidth, H = s.clientHeight;
-    const xmax = 34000, R = 70;
+    const xmax = 76000, R = 70;
     const x = v => M.l + v / xmax * (W - M.l - R), y = v => M.t + (0.8 - v) / 0.5 * (H - M.t - M.b);
     let h = "";
     for (const v of [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]) h += `<line x1="${M.l}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`;
-    for (const st of (W < 420 ? [0, 16000, 32000] : [0, 8000, 16000, 24000, 32000])) h += `<text x="${x(st)}" y="${H - 8}" text-anchor="middle">${st ? st / 1000 + "k" : "0"}</text>`;
+    for (const st of (W < 420 ? [0, 37000, 74000] : [0, 20000, 40000, 60000])) h += `<text x="${x(st)}" y="${H - 8}" text-anchor="middle">${st ? st / 1000 + "k" : "0"}</text>`;
     for (const [g, lab] of [[0.4, "gate 40%"], [0.7, "gate 70%"]]) h += `<line x1="${M.l}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" stroke="var(--acc)" stroke-dasharray="5 4"/><text x="${M.l + 6}" y="${y(g) - 6}" style="fill:var(--acc)">${lab}</text>`;
     for (const [i, col, lab] of [[1, "var(--dk)", "top-1"], [2, "var(--hi)", "top-3"]]) {
       h += `<polyline fill="none" stroke="${col}" stroke-width="3" points="${bv.map(d => x(d[0]) + "," + y(d[i])).join(" ")}"/>`;

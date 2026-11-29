@@ -368,6 +368,11 @@
 				margin: 2px 0 0;
 				padding-left: 1.4em;
 			}
+			.eval-out .eval-link {
+				color: inherit;
+				font-weight: 500;
+				white-space: nowrap;
+			}
 			.eval-out li {
 				white-space: nowrap;
 				overflow: hidden;
@@ -459,7 +464,7 @@
 						<span class="check-note">one stockfish lookup on lichess's cloud, for this position</span>
 					</div>
 					<div id="eval-out" class="eval-out idle" aria-live="polite">
-						<p class="eval-head"><span class="score"></span><span class="verdict">press it on your move to see what stockfish thinks.</span><span class="when"></span></p>
+						<p class="eval-head"><span class="score"></span><span class="verdict">press it on your move to see what stockfish thinks.</span><span class="when"></span> <a class="eval-link" target="_blank" rel="noopener" hidden>analyse it on lichess &#8599;</a></p>
 						<ol class="pvs"><li></li><li></li><li></li></ol>
 					</div>
 				</div>
@@ -468,6 +473,6 @@
 		<script type="module" src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js">
 			import { Chess } from 'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js';
 		</script>
-		<script type="module" src="/js/chess.js?v=7"></script>
+		<script type="module" src="/js/chess.js?v=8"></script>
 	</body>
 </html>

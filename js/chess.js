@@ -262,6 +262,7 @@ const evalParts = {
 	score: evalOut.querySelector('.score'),
 	when: evalOut.querySelector('.when'),
 	verdict: evalOut.querySelector('.verdict'),
+	link: evalOut.querySelector('.eval-link'),
 	pvs: [...evalOut.querySelectorAll('.pvs li')],
 };
 
@@ -271,13 +272,17 @@ function syncCheckButton() {
 	btn.disabled = evalInFlight || waitingForEngine || Date.now() < evalCooldownUntil;
 }
 
-// a message in place of a result: same box, same size
-function evalMessage(text) {
+// a message in place of a result: same box, same size. `fen` adds a link that
+// opens the position on lichess's analysis board, where stockfish runs in your
+// own browser: any position, and no work for this site's server.
+function evalMessage(text, fen) {
 	evalOut.classList.remove('idle', 'stale');
 	evalOut.classList.add('msg');
 	evalParts.score.textContent = '';
 	evalParts.when.textContent = '';
 	evalParts.verdict.textContent = text;
+	evalParts.link.hidden = !fen;
+	if (fen) evalParts.link.href = 'https://lichess.org/analysis/standard/' + fen.replace(/ /g, '_');
 	evalParts.pvs.forEach(li => (li.textContent = ''));
 }
 
@@ -331,6 +336,7 @@ function checkEval() {
 		if (game.fen() !== fen) return;          // you moved meanwhile; it no longer applies
 		const best = data.pvs[0];
 		evalOut.classList.remove('idle', 'msg', 'stale');
+		evalParts.link.hidden = true;
 		evalParts.score.textContent = formatScore(best);
 		evalParts.when.textContent = '';
 		evalParts.verdict.textContent = verdict(best) + ', depth ' + data.depth;
@@ -342,7 +348,7 @@ function checkEval() {
 	.catch(err => {
 		if (game.fen() !== fen) return;
 		if (err.kind === 'miss') {
-			evalMessage('lichess has no cloud eval for this position. its cache mostly covers openings, so it runs out after the first several moves.');
+			evalMessage('not in lichess\'s cloud cache, which mostly covers openings. stockfish can still look at it:', fen);
 		} else if (err.kind === 'slow') {
 			evalCooldownUntil = Date.now() + 60000;
 			setTimeout(syncCheckButton, 60500);
