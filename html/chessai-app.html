@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess AI changes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: an annotated walk through a code change, calm and exact
+   IDEA a chess annotation book: each change is a "move" with commentary, the board is the teaching aid
+   PICTURE the move path GUI -> server -> search -> net drawn as a line of stations with a move travelling it
+   COLOUR tournament-board green band, light square #e9edd5, white ground, analysis-arrow orange accent
+   TYPE Archivo for headings, Inter for text, JetBrains Mono for code
+   LAYOUT green band with finding + figures + station line; then sections with text beside their graphic; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f140e);--ink:light-dark(#141a12,#e7ecdf);--mute:light-dark(#56604f,#a3ad99);--green:light-dark(#3f6b33,#2c4a24);--dk:light-dark(#769656,#557043);--lt:light-dark(#e9edd5,#2a3426);--acc:light-dark(#d9481e,#ff7a4d);--line:light-dark(#dfe4d4,#2b3428);--card:light-dark(#f5f7ee,#161d14);--hi:light-dark(#3f6b33,#a5cf8f);--code:light-dark(#f3f5ec,#121810)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:700;margin-bottom:12px}
+h3{font-size:19px;font-weight:700;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit}
+code,pre{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace}
+code{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0 0 12px;overflow-x:auto}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--green);color:#f4f7ea}
+.hero p{color:#dfe8cf;font-size:17px}
+.hero code{background:rgba(0,0,0,.22);color:#fff}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:18px;margin:22px 0 28px;border-top:1px solid rgba(255,255,255,.25);padding-top:16px}
+.figs b{display:block;font:700 clamp(26px,3.4vw,36px)/1.1 Archivo,sans-serif;white-space:nowrap}
+.figs span{font-size:14px;color:#d3ddc2}
+.path{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
+.path::before{content:"";position:absolute;left:8%;right:8%;top:30px;height:4px;background:rgba(255,255,255,.35);border-radius:2px}
+.st{position:relative;display:block;text-decoration:none;background:#e9edd5;color:#17200f;border-radius:10px;padding:64px 16px 18px;min-height:168px;box-shadow:0 3px 0 #2a4721}
+.st:hover,.st:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.st i{position:absolute;top:18px;left:16px;width:28px;height:28px;border-radius:50%;background:#769656;border:4px solid #e9edd5;box-shadow:0 0 0 2px #2a4721}
+.st.new i{background:var(--acc)}
+.st b{display:block;font:700 16px/1.2 Archivo,sans-serif}
+.st small{display:block;font-size:13px;color:#4a5541;margin-top:8px;line-height:1.45}
+.tok{position:absolute;top:21px;left:8%;padding:2px 8px;border-radius:6px;background:var(--acc);color:#fff;font:600 13px "JetBrains Mono",monospace;animation:go 6s ease-in-out 1 forwards;z-index:2}
+@keyframes go{0%{left:6%}45%{left:72%}55%{left:72%}100%{left:6%}}
+.tok::after{content:"e2e4";animation:lbl 6s steps(1) 1 forwards}
+@keyframes lbl{0%{content:"e2e4"}50%{content:"d7d5"}100%{content:"d7d5"}}
+@media(prefers-reduced-motion:reduce){.tok{animation:none;left:6%}.tok::after{animation:none}}
+.legend{font-size:14px;color:#d3ddc2;margin-top:18px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px;background:var(--acc)}
+.legend i.o{background:#769656;margin-left:14px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500;font-size:15px}
+nav.scroll a:hover{background:var(--card)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section.band{border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.files{font-size:14px;color:var(--mute);margin-bottom:14px}
+.files code{font-size:13px}
+.note{border-left:3px solid var(--acc);padding:4px 0 4px 12px;margin:14px 0;color:var(--ink)}
+.boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.bd{display:grid;grid-template-columns:repeat(8,1fr);border:2px solid var(--dk);border-radius:4px;overflow:hidden;aspect-ratio:1}
+.sq{display:flex;align-items:center;justify-content:center;font-size:clamp(16px,3.2vw,30px);line-height:1;cursor:default;position:relative;user-select:none}
+.sq.l{background:#eeeed2}.sq.d{background:#769656}
+.sq.hi{box-shadow:inset 0 0 0 3px var(--acc)}
+.pw{color:#fff;text-shadow:0 0 1px #000,0 0 1px #000,0 1px 0 #000}.pb{color:#111}
+.own{color:#d9481e;text-shadow:0 0 1px #000}.opp{color:#111}
+.cap{font-size:14px;color:var(--mute);margin:6px 0 0}
+#readout{min-height:3.2em;font-size:15px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:6px 0 14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bars .r{display:grid;grid-template-columns:9em minmax(0,1fr) 6.5em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.bars .t{height:22px;background:var(--card);border-radius:4px;overflow:hidden}
+.bars .t i{display:block;height:100%;background:var(--dk)}
+.bars .t i.a{background:var(--acc)}
+.bars .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+pre.mermaid{background:var(--card);min-width:520px;text-align:center}
+.tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 6px}
+.tree div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+.tree div.win{border:2px solid var(--acc)}
+.tree b{font:600 15px "JetBrains Mono",monospace}
+.tree ul{list-style:none;padding:0;margin:6px 0;font:14px/1.6 "JetBrains Mono",monospace}
+.tree li.m{color:var(--acc);font-weight:600}
+.tree p{margin:0;font-size:14px}
+.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px}
+.next div{background:var(--card);border-radius:8px;padding:14px;border:1px solid var(--line)}
+.next b{font-family:Archivo,sans-serif}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:820px){.two,.charts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.path{grid-template-columns:minmax(0,1fr)}.path::before{left:25px;right:auto;top:20px;bottom:20px;width:4px;height:auto}.st{padding:12px 12px 12px 52px;min-height:0}.st i{top:14px;left:10px}.tok{display:none}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 7.5em}.stack td::before{content:attr(data-l);float:left;width:7em;margin-left:-7.5em;color:var(--mute);font-size:12px}.bars .r{grid-template-columns:7em minmax(0,1fr) 5.5em}.tree{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero"><div class="wrap">
+  <h1>What changed in the chess AI, apart from the data</h1>
+  <p style="margin-top:14px">The working tree now has a new board encoding, two networks with their trainers, a base policy that passes both its gates mid-training, engines that play from the policy, the eval net or both at any search depth, a server that keeps one game per connection, and a GUI that talks UCI. The data pipeline (Lichess and eval sharding) is left out here. Updated 28 Nov 2026, 19:25.</p>
+  <div class="figs">
+    <div><b>46.4%</b><span>base policy top-1 at step 32k (gate 40%)</span></div>
+    <div><b>74.8%</b><span>base policy top-3 (gate 70%)</span></div>
+    <div><b>8.35 s</b><span>per depth-3 move, 85% of it in the eval net's convs</span></div>
+    <div><b>0.846</b><span>eval-net sign agreement (gate 0.85)</span></div>
+  </div>
+  <div class="path" aria-label="Path a move takes">
+    <span class="tok" aria-hidden="true"></span>
+    <a class="st" href="#gui"><i></i><b>C++ GUI</b><small>Sends <code>e2e4\n</code>, applies the reply, undoes if rejected</small></a>
+    <a class="st" href="#server"><i></i><b>Socket server</b><small>One <code>chess.Board</code> per connection, checks legality</small></a>
+    <a class="st new" href="#playing"><i></i><b>Policy engine</b><small>New. Proposes moves; top-5 go to the eval engine</small></a>
+    <a class="st new" href="#search"><i></i><b>Eval engine</b><small>New. Minimax at depth 1–4 (cap 3)</small></a>
+    <a class="st new" href="#nets"><i></i><b>Nets</b><small>New. Policy 10.4M and eval 1.86M params, shared trunk</small></a>
+  </div>
+  <p class="legend"><i></i>new file <i class="o"></i>existing file, changed. Click a station to read about it.</p>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#log">Session log</a><a href="#baserun">Base run</a><a href="#playing">Playing</a><a href="#flow">Inference flow</a><a href="#encoding">Encoding</a><a href="#nets">Networks</a><a href="#training">Trainers</a><a href="#search">Search</a><a href="#server">Server</a><a href="#gui">GUI</a><a href="#wiring">Config and commands</a><a href="#next">Next steps</a>
+</nav>
+
+<section class="band" id="log"><div class="wrap two">
+  <div>
+    <h2>Session log, 28 Nov 2026</h2>
+    <p>What happened and what was decided, in order. Times are CST.</p>
+    <table class="stack">
+      <thead><tr><th>When</th><th>What</th><th>Outcome</th></tr></thead>
+      <tbody>
+        <tr><td>Afternoon</td><td>Got the GUI playing the eval net</td><td>New <code>EvalEngine</code>, stateful server, UCI GUI. "Put up a great fight."</td></tr>
+        <tr><td>Afternoon</td><td>Published this page</td><td>Explains the changes, apart from the data</td></tr>
+        <tr><td>~17:20</td><td>Started stage 1a + 1b</td><td><code>scripts/run_base.sh</code>: Oct 2025 Lichess → 10M positions, then train</td></tr>
+        <tr><td>17:30</td><td>Data build finished</td><td>21 shards, 1.3 GB, about 10 minutes</td></tr>
+        <tr><td>17:45</td><td>Found a tiny validation set</td><td>The last shard held only 1,197 positions</td></tr>
+        <tr><td>17:48</td><td>Restarted with <code>val_shards=2</code></td><td>~51k validation positions. Old run kept in <code>models/base/aborted_1128_valshard1/</code></td></tr>
+        <tr><td>18:45</td><td>Both gates passed</td><td>top-1 40% at step 8k, top-3 70% at step 12k</td></tr>
+        <tr><td>~19:00</td><td>Made checkpoints playable</td><td><code>PolicyEngine</code>, <code>--base</code>, veto margin, <code>play_snapshot.pth</code></td></tr>
+        <tr><td>~19:10</td><td>General search depth</td><td>Depth 1–4, recommended cap 3. Depth 3 too slow to enjoy.</td></tr>
+        <tr><td>~19:20</td><td>Profiled depth 3</td><td>The net is 85% of the time. Policy pruning proposed, not built yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h3 style="margin-top:0">Open questions for you</h3>
+    <p><b>Policy pruning at every ply?</b> It's estimated to make depth 3 10–15× faster, at the cost of never considering replies the policy ranks low. See <a href="#flow">inference flow</a>.</p>
+    <p><b>Eval gate at 0.846 against 0.85.</b> Train a little more, or accept it?</p>
+    <p><b>After the base run (about 21:20):</b> fine-tune on your 6,731 chess.com games, or build the PUCT harness first?</p>
+    <p><b>Uncommitted work.</b> Nothing from today is committed yet, and <code>build</code> is a tracked binary that was recompiled.</p>
+    <p class="note">This page is the running record. Ask Claude to add to it as you go.</p>
+  </div>
+</div></section>
+
+<section class="band" id="baserun"><div class="wrap two">
+  <div>
+    <h2>The base policy passed both gates in its first epoch</h2>
+    <p class="files">Run: <code>scripts/run_base.sh</code> (new). Log: <code>logs/base_train_1128_1748.log</code>. Output: <code>models/base/</code></p>
+    <p><b>Data.</b> Streamed from <code>lichess_db_standard_rated_2025-10.pgn.zst</code>. The 30 GB dump never touched the disk; it was read until 10M positions were kept. Only games with both players rated 1800+ and no bullet were used, and a quarter of their positions were sampled. That gives 21 shards of 500k positions, about 134 bytes each.</p>
+    <p><b>Run.</b> 9.5M training positions, 2 epochs, 74,218 steps at batch 256, about 1,500 positions/s on MPS. Expected to finish around 21:20. It runs under <code>caffeinate</code> with a PID file, so the Mac stays awake and the run can be stopped cleanly.</p>
+    <p><b>The restart.</b> The trainer holds out the <em>last</em> shards for validation. With <code>val_shards=1</code> that was the 1,197-position remainder, so every check measured only about 1,000 positions and <code>base_best.pth</code> was picked on noise. With <code>val_shards=2</code> each check uses about 51,000 positions from a full shard.</p>
+<pre>tail -f logs/base_train_1128_1748.log
+python3 scripts/progress.py
+kill $(cat logs/base_run.pid)</pre>
+  </div>
+  <div>
+    <h3 style="margin-top:0">Held-out accuracy by step</h3>
+    <div class="fig" id="cBase"><svg></svg></div>
+    <p class="cap">Validation every 2,000 steps on ~51k positions. The dashed lines are the gates. The learning rate is still near its peak, so more gain is likely as it decays.</p>
+  </div>
+</div></section>
+
+<section class="band" id="playing"><div class="wrap two">
+  <div>
+    <h2>Playing a checkpoint: the policy proposes, the eval net vetoes</h2>
+    <p class="files">New: <code>chess_ai/inference/policy_engine.py</code>. Changed: <code>run_server.py</code> (<code>--base</code>, <code>--moves-file</code>, <code>--veto-margin</code>)</p>
+    <p><b>Policy only</b> (<code>--base</code>) plays the move the policy rates most likely, in about 8 ms. It plays real openings (1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5; 1.d4 d5 2.c4 c6) and takes a hanging queen with 98% confidence. Nothing checks its moves, so it can blunder the way a human would.</p>
+    <p><b>Policy plus eval</b> (<code>--base</code> with <code>--eval</code>): the policy's top 5 moves go to the eval engine's minimax. The policy's first choice stands unless another candidate's worst case is better by more than <code>--veto-margin</code> (0.05).</p>
+    <p class="note">Why the margin: in the opening every candidate scores 0.49–0.50, so with no margin the eval net overrode the policy's 1.e4 e5 on noise and played 1…d5. With the margin, 1…e5 stands, and moves that allow Qxf7# (scored 0.00) are still rejected.</p>
+    <p><b>Snapshot.</b> Training rewrites <code>base_best.pth</code> at every check, so the server reads a copy, <code>play_snapshot.pth</code> (currently step 22k). To refresh it: <code>cp models/base/base_best.pth models/base/play_snapshot.pth</code>.</p>
+  </div>
+  <div>
+<pre>.venv/bin/python run_server.py \
+  --base models/base/play_snapshot.pth \
+  --eval models/eval/eval_best.pth \
+  --depth 2 --device cpu
+./build</pre>
+    <table class="stack">
+      <thead><tr><th>Flag</th><th>Controls</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td><code>--depth</code></td><td>Eval search plies, 1–4; 3 recommended cap</td><td>2</td></tr>
+        <tr><td><code>--top-k</code></td><td>Policy moves the eval net checks</td><td>5</td></tr>
+        <tr><td><code>--veto-margin</code></td><td>Gap needed to override the policy</td><td>0.05</td></tr>
+        <tr><td><code>--temperature</code></td><td>0 plays the top move; above 0 samples</td><td>0</td></tr>
+        <tr><td><code>--device</code></td><td><code>cpu</code> while training holds the GPU (7.6 ms against 152 ms on MPS)</td><td>auto</td></tr>
+      </tbody>
+    </table>
+    <p class="cap">Training configs live in <code>configs/*.yaml</code>, with fields defined in <code>chess_ai/config.py</code>. Play settings are flags only, read when the server starts.</p>
+  </div>
+</div></section>
+
+<section class="band" id="flow"><div class="wrap">
+  <h2>Depth 3 is slow because the net scores 5,000 positions per move</h2>
+  <p class="files">Profile: one position, policy top-5 + depth 3, CPU, while training was running.</p>
+  <div class="figs" style="border-color:var(--line)">
+    <div><b style="color:var(--ink)">8.35 s</b><span style="color:var(--mute)">total for one move</span></div>
+    <div><b style="color:var(--acc)">7.07 s</b><span style="color:var(--mute)">inside <code>torch.conv2d</code> (85%)</span></div>
+    <div><b style="color:var(--ink)">4,987</b><span style="color:var(--mute)">leaf positions, 4,572 unique</span></div>
+    <div><b style="color:var(--ink)">0.12 s</b><span style="color:var(--mute)">building the tree in Python</span></div>
+  </div>
+  <div>
+    <div><h3>Components</h3><div class="scroll"><pre class="mermaid">
+flowchart LR
+  subgraph GUI["C++ GUI"]
+    UI[SFML board] --> DM[DoMove: UCI]
+    DM --> CT[comm thread]
+    CT -->|"reply"| PR[apply or undo]
+  end
+  CT <-->|"TCP 65432"| SRV
+  subgraph PY["Python server"]
+    SRV[ChessServer: board per connection] --> ENG{engine}
+    ENG -->|"--base"| PE[PolicyEngine]
+    ENG -->|"--eval only"| EE[EvalEngine]
+    PE -->|"top-k if --eval"| EE
+    PE --> PN[(BasePolicyNet 10.4M)]
+    EE --> EN[(EvalNet 1.86M)]
+  end
+</pre></div></div>
+    <div><h3>Why depth 3 costs so much</h3><div class="scroll"><pre class="mermaid">
+flowchart TD
+  R["Position, us to move"] --> C1["Ply 1: 5 policy candidates"]
+  C1 --> C2["Ply 2: x ~30 replies = ~150, full width"]
+  C2 --> C3["Ply 3: x ~30 = 4,987 leaves, full width"]
+  C3 --> NET["EvalNet: 20 batches of 256, ~7.5 s on CPU"]
+</pre></div></div>
+  </div>
+  <h3>One move, step by step</h3>
+  <div class="scroll"><pre class="mermaid">
+sequenceDiagram
+  participant G as GUI
+  participant S as ChessServer
+  participant P as PolicyEngine
+  participant E as EvalEngine
+  participant N as EvalNet (CPU)
+  G->>S: e2e4 + newline
+  S->>S: legal? push
+  S->>P: best_move(board)
+  P->>P: policy forward, ~8 ms
+  P->>E: move_values(top 5)
+  E->>E: expand tree, 0.12 s
+  E->>E: pack ~5,000 boards, ~0.3 s
+  E->>N: 20 batches of 256
+  N-->>E: win probs, ~7.5 s (bottleneck)
+  E-->>P: value per candidate
+  P-->>S: policy pick unless veto
+  S-->>G: e7e5 + newline
+</pre></div>
+  <h3>Ways to cut it</h3>
+  <table class="stack">
+    <thead><tr><th>Idea</th><th>Cuts</th><th>Expected gain</th><th>Effort</th></tr></thead>
+    <tbody>
+      <tr><td><b>Policy prunes every ply</b> (top-8 replies at plies 2 and 3, flag <code>--reply-k</code>)</td><td>4,987 → ~320 leaves</td><td>~10–15×, est. under 1 s per move</td><td>Small. Recommended. Same idea as PUCT.</td></tr>
+      <tr><td>MPS once training finishes</td><td>net time</td><td>Likely several × (untested with the GPU free)</td><td>None</td></tr>
+      <tr><td>All 8 CPU threads (torch uses 4)</td><td>net time</td><td>Maybe 1.5×, after training</td><td>One line</td></tr>
+      <tr><td>Skip duplicate positions</td><td>8% of leaves</td><td>~1.1×</td><td>Small</td></tr>
+      <tr><td>Faster Python packing and tree building</td><td>~0.4 s</td><td>under 5%</td><td>Not worth it</td></tr>
+    </tbody>
+  </table>
+  <p class="note">The risk with pruning: a reply outside the policy's top 8 is never looked at. If the opponent's only good answer is a quiet move the policy rates low, the search misses it. <code>--reply-k 0</code> would keep full width for comparison.</p>
+</div></section>
+
+<section class="band" id="encoding"><div class="wrap two">
+  <div>
+    <h2>The board is always drawn from the mover's side</h2>
+    <p class="files">New: <code>chess_ai/core/encoding.py</code></p>
+    <p>The old pipeline used an (8, 8, 13) tensor: 12 piece planes plus one plane saying whose turn it is. The new encoding drops the turn plane. When it's black to move, the board is flipped top to bottom and the colours are swapped, so the network always sees <em>its own</em> pieces moving up the board.</p>
+    <p>This means a pattern only has to be learned once, not once per colour. The same move vocabulary also serves both sides, because a black move is stored as its mirror image.</p>
+    <p>The flip is one operation: <code>sq ^ 56</code>. With a1 = 0 and h8 = 63, XOR with 56 keeps the file and mirrors the rank, so e5 (36) becomes e4 (28).</p>
+    <h3>The 17 input planes</h3>
+    <table>
+      <thead><tr><th>Planes</th><th>What they hold</th></tr></thead>
+      <tbody>
+        <tr><td>0–5</td><td>My pawns, knights, bishops, rooks, queens, king</td></tr>
+        <tr><td>6–11</td><td>Opponent's pieces, same order</td></tr>
+        <tr><td>12–15</td><td>Castling rights: my O-O, my O-O-O, their O-O, their O-O-O (all 1s or all 0s)</td></tr>
+        <tr><td>16</td><td>En passant target square</td></tr>
+      </tbody>
+    </table>
+    <p>On disk a position is <em>packed</em> into 66 bytes: 64 piece codes, a castling bitmask and an en passant square. <code>unpack_batch</code> expands a batch into planes on the GPU, so the shards stay small. <code>MoveTable</code> is a 64 × 64 × 5 lookup from (from, to, promotion) to vocabulary index, with the same <code>^ 56</code> flip applied for black.</p>
+  </div>
+  <div>
+    <div class="boards">
+      <div><div class="bd" id="real"></div><p class="cap">Real board, black to move (after 1.e4 e5 2.Nf3)</p></div>
+      <div><div class="bd" id="canon"></div><p class="cap">What the net sees: <span style="color:var(--acc);font-weight:600">own</span> pieces at the bottom</p></div>
+    </div>
+    <p id="readout" aria-live="polite">Point at or tap a square to see where it lands in the canonical view.</p>
+  </div>
+</div></section>
+
+<section class="band" id="nets"><div class="wrap two">
+  <div>
+    <h2>Two networks, one trunk</h2>
+    <p class="files">New: <code>chess_ai/models/base_net.py</code>, <code>chess_ai/models/eval_net.py</code>. Changed: <code>config.py</code> (<code>BaseModelConfig</code>)</p>
+    <p>Both nets share an AlphaZero-style trunk. A 3×3 conv <em>stem</em> lifts the 17 planes to 128 channels. A <em>tower</em> of 6 residual blocks follows, each two 3×3 convs with batch norm and a skip connection. Only the heads differ.</p>
+    <p><b>BasePolicyNet</b> squeezes to 32 channels, flattens and outputs 4,208 logits, one per move in the vocabulary. <code>masked_logits</code> sets every illegal move to −∞, so the softmax only spreads over legal moves. The net never spends probability on moves that can't be played.</p>
+    <p><b>EvalNet</b> squeezes to 8 channels, then 128 hidden units, then one number: the logit of "the side to move does well". Put it through a sigmoid to get a win probability.</p>
+    <p class="note">Most of the policy net is its head. 8.6M of its 10.4M parameters sit in the final linear layer (2,048 × 4,208). The trunk that does the board reading is only 1.8M. Because the trunks match, a trained trunk can warm-start the other net.</p>
+  </div>
+  <div class="bars" aria-label="Parameter counts">
+    <h3 style="margin-top:0">Parameters by part</h3>
+    <div class="r"><span>Stem</span><span class="t"><i style="width:0.23%"></i></span><span class="v">19,840</span></div>
+    <div class="r"><span>Tower (shared)</span><span class="t"><i style="width:20.5%"></i></span><span class="v">1,772,544</span></div>
+    <div class="r"><span>Policy head</span><span class="t"><i class="a" style="width:100%"></i></span><span class="v">8,626,352</span></div>
+    <div class="r"><span>Eval head</span><span class="t"><i style="width:0.77%"></i></span><span class="v">66,833</span></div>
+    <p class="cap">Bars share one scale. Policy net total 10,418,736; eval net total 1,859,217.</p>
+  </div>
+</div></section>
+
+<section class="band" id="training"><div class="wrap">
+  <h2>The trainers count steps and keep two checkpoints</h2>
+  <p class="files">New: <code>chess_ai/training/base.py</code>, <code>chess_ai/training/eval.py</code>. Changed: <code>config.py</code> (<code>TrainingConfig</code>), <code>train.py</code></p>
+  <div class="two">
+    <div>
+      <p>Both trainers size the run in optimiser steps (positions ÷ batch size × epochs), not epochs. They use AdamW, gradient clipping, and the same learning-rate shape: a linear warmup over 500 steps, then a cosine decay down to a floor of 5% of the peak.</p>
+      <p>Every <code>eval_every</code> steps they validate on the last shard, which is held out, and write <code>*_last.pth</code>. If validation loss improved, they also write <code>*_best.pth</code>. Each checkpoint stores its <code>model_cfg</code>, so anything that loads it can rebuild the net without a config file. That's how the eval engine loads yours.</p>
+      <p>Setting <code>training.init_from</code> starts from an existing checkpoint, which is how fine-tuning on your own games will work.</p>
+    </div>
+    <table class="stack">
+      <thead><tr><th></th><th>Base policy</th><th>Eval net</th></tr></thead>
+      <tbody>
+        <tr><td>Loss</td><td>Cross-entropy over legal moves only, optional label smoothing</td><td>Binary cross-entropy against the Stockfish win probability</td></tr>
+        <tr><td>Reports</td><td>top-1 and top-3 move accuracy</td><td>loss, mean abs. error in win prob, sign agreement</td></tr>
+        <tr><td>Gate</td><td>top-1 ≳ 40%, top-3 ≳ 70%</td><td>sign ≳ 85% where |cp| &gt; 50</td></tr>
+        <tr><td>Output</td><td><code>models/base/</code></td><td><code>models/eval/</code></td></tr>
+        <tr><td>Status</td><td>Training: step 34k of 74k, both gates passed</td><td>Trained to step 15,600</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="charts">
+    <div><h3>Sign agreement climbed to just under the gate</h3><div class="fig" id="cSign"><svg></svg></div><p class="cap">Validation every 2,000 steps. Only positions where Stockfish says |cp| &gt; 50 count, so "who's better" has a clear answer.</p></div>
+    <div><h3>Learning rate and training loss</h3><div class="fig" id="cLr"><svg></svg></div><p class="cap">Loss logged every 200 steps (line). Learning rate is the shaded area, peaking at 0.001. The trainer reads one shard at a time, so the steps in loss near 8k and 12k are probably shard changes.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="search"><div class="wrap two">
+  <div>
+    <h2>The eval engine searches to any depth, capped at 4</h2>
+    <p class="files">New: <code>chess_ai/inference/eval_engine.py</code></p>
+    <p><code>EvalEngine</code> runs a full-width minimax to <code>--depth</code> plies. Both sides are assumed to play their best, and the positions at the bottom of the tree are scored by the net. At depth 2 it tries each of its moves against every reply you could make, so a move is worth its worst case. That's why it doesn't hang pieces one move deep.</p>
+    <p>The search used to be hardcoded at 1 or 2 plies. It now builds the tree recursively (<code>_expand</code>), with each position as a known value, a leaf waiting for the net, or a list of children. All leaves are scored in one batched pass, then values are backed up (<code>_value</code>): each position is worth the best of 1 − (child's value) for the side to move. With <code>moves=</code> it searches only the moves it's given, which is how the policy hands over its top 5.</p>
+    <table>
+      <thead><tr><th>Depth</th><th class="n">Leaves, all moves</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td class="n">~30</td><td>Own move only</td></tr>
+        <tr><td>2</td><td class="n">~900</td><td>Default. Catches one-move blunders, ~0.1–0.3 s with top-5</td></tr>
+        <tr><td>3</td><td class="n">~27,000</td><td>Recommended cap. ~1–10 s with top-5 on CPU</td></tr>
+        <tr><td>4</td><td class="n">~810,000</td><td>Warns: minutes per move, GBs of boards</td></tr>
+        <tr><td>5+</td><td class="n">—</td><td>Refused, to protect the 8 GB machine</td></tr>
+      </tbody>
+    </table>
+    <h3>Details worth knowing</h3>
+    <p><b>Batching.</b> Every leaf is collected first and sent through the net in batches of 256. In tests, depths 2 and 3 agreed on every check (hanging queen, mate in one, the Qxf7# threat). No test position yet needs the third ply.</p>
+    <p><b>Game endings.</b> Checkmate, stalemate, insufficient material, the fifty-move rule and threefold repetition are scored as 1, 0.5 or 0 without calling the net, which is how it finds mate in one.</p>
+    <p><b>Options.</b> <code>--depth 1</code> scores only its own moves. <code>--temperature</code> picks moves at random in proportion to <code>exp(value / T)</code> instead of always the best; ties are broken at random.</p>
+  </div>
+  <div>
+    <h3 style="margin-top:0">One decision, worked through</h3>
+    <p class="cap" style="margin-bottom:8px">Illustrative values: our win probability after each reply.</p>
+    <div class="tree">
+      <div><b>Qxf7?</b><ul><li>Kxf7 0.18</li><li class="m">min 0.18</li></ul><p>Looks greedy, loses the queen.</p></div>
+      <div class="win"><b>Nc3</b><ul><li>Nf6 0.56</li><li>d5 0.54</li><li class="m">min 0.54</li></ul><p>Best worst case: played.</p></div>
+      <div><b>h4</b><ul><li>d5 0.47</li><li>Nf6 0.49</li><li class="m">min 0.47</li></ul><p>Safe but passive.</p></div>
+    </div>
+    <pre>score(move) = min over replies r of
+              P_win(us | after move, r)
+play         = argmax over moves of score</pre>
+    <p class="note">This is a stopgap, not stage 4. The planned harness is PUCT: the policy decides which moves get searched first, and the eval net judges them. Pruning with the policy at every ply (<a href="#flow">inference flow</a>) is a step toward it.</p>
+  </div>
+</div></section>
+
+<section class="band" id="server"><div class="wrap two">
+  <div>
+    <h2>The server now remembers the game</h2>
+    <p class="files">Changed: <code>chess_ai/inference/server.py</code>, <code>run_server.py</code></p>
+    <p>Before, the server expected a full FEN on each line and was stateless. The GUI only knows the move it just made, so it had no way to send a FEN. Now each connection gets its own <code>chess.Board</code>. A UCI move is checked for legality and applied, the engine replies, and that reply is applied too. Any line containing <code>/</code> is still treated as a FEN, so the old way still works.</p>
+    <p><code>ChessServer</code> now takes any object with <code>best_move(board)</code> through <code>engine=</code>. It builds the old <code>InferenceEngine</code> only when you pass policy checkpoints. A lock lets one search run at a time, because connections share the model.</p>
+    <p><code>run_server.py</code> needs exactly one of <code>--eval</code> or <code>--policy</code>, and adds <code>--depth</code> and <code>--device</code>.</p>
+  </div>
+  <table class="stack">
+    <thead><tr><th>GUI sends</th><th>Server replies</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>e2e4</code></td><td><code>d7d5</code></td><td>Your move applied, engine's move applied</td></tr>
+      <tr><td><code>e7e8q</code></td><td>a move</td><td>Promotion is the 5th character</td></tr>
+      <tr><td>a move</td><td><code>g7g8 gameover 0-1</code></td><td>The engine's move ended the game</td></tr>
+      <tr><td>a move</td><td><code>gameover 1-0</code></td><td>Your move ended the game</td></tr>
+      <tr><td><code>e1e8</code></td><td><code>error:illegal</code></td><td>Rejected, board unchanged</td></tr>
+      <tr><td>a FEN</td><td>a move</td><td>Stateless, as before</td></tr>
+      <tr><td><code>new</code> / <code>quit</code></td><td><code>ok</code> / closes</td><td>Reset the game / disconnect</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section class="band" id="gui"><div class="wrap two">
+  <div>
+    <h2>The GUI sends coordinates instead of notation</h2>
+    <p class="files">Changed: <code>cpp/Game.cpp</code>, <code>cpp/Game.hpp</code>. The <code>build</code> binary was recompiled.</p>
+    <p>The old GUI built a SAN-like string such as <code>Nxf3</code> or <code>O-O</code> and sent it without a newline. The server waits for a newline before doing anything, so the two couldn't talk. The GUI would wait forever.</p>
+    <h3>What it does now</h3>
+    <p><b>UCI out.</b> <code>DoMove</code> builds the move from square indices with <code>SquareName</code>, e.g. <code>e2e4</code>, and appends <code>\n</code>.</p>
+    <p><b>Whole replies in.</b> <code>CommWithPython</code> keeps reading until it sees a newline, instead of trusting a single <code>read()</code>. If the socket closes it reports <code>error:disconnected</code>. Before, a failed read passed −1 as a string length.</p>
+    <p><b>Special moves.</b> Castling still moves the rook, rewritten to work for both sides. New: en passant removes the captured pawn, and promotion turns the pawn into the piece named in the reply. Your own promotions are always to a queen.</p>
+    <p><b>Undo on rejection.</b> Before sending, <code>SaveSnapshot</code> copies all 64 squares. On <code>error:…</code>, <code>RestoreSnapshot</code> puts them back and gives you the move again, so the two boards stay in sync.</p>
+  </div>
+  <div>
+    <h3 style="margin-top:0">Before</h3>
+<pre>move_str += std::toupper(t);
+if (takes != 'u') move_str += 'x';
+move_str += sqr_r;
+send(sock, move.c_str(), move.length(), 0);</pre>
+    <h3>After</h3>
+<pre>move_str = SquareName(selectedSquare)
+         + SquareName(dropSquare);
+if (promotes) move_str += promo;
+std::string line = move + "\n";
+send(sock, line.c_str(), line.length(), 0);</pre>
+    <p class="note">Not changed: the GUI's own <code>Rules</code> still screens your moves before they're sent, so a legal move those rules don't know about can't be played. Clicking outside the board can still crash the window.</p>
+  </div>
+</div></section>
+
+<section class="band" id="wiring"><div class="wrap two">
+  <div>
+    <h2>Config and entry points</h2>
+    <p class="files">Changed: <code>chess_ai/config.py</code>, <code>train.py</code>. New: <code>configs/base.yaml</code></p>
+    <p><code>Config</code> gains a <code>base</code> section (<code>BaseModelConfig</code>: 17 input planes, 128 channels, 6 blocks, 32 head channels, 4,208 moves). <code>TrainingConfig</code> gains <code>warmup_steps</code>, <code>log_every</code>, <code>val_shards</code>, <code>val_batches</code>, <code>eval_every</code>, <code>init_from</code> and <code>label_smoothing</code>. Paths gain <code>models/base</code> and <code>models/eval</code>.</p>
+    <p><code>train.py</code> gains <code>--mode base</code> and <code>--mode eval</code>. The legacy modes still work.</p>
+  </div>
+  <table class="stack">
+    <thead><tr><th>Command</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td><code>train.py --mode base --config configs/base.yaml</code></td><td>Train the base policy</td></tr>
+      <tr><td><code>train.py --mode eval</code></td><td>Train the eval net</td></tr>
+      <tr><td><code>run_server.py --eval models/eval/eval_best.pth</code></td><td>Serve the eval engine to the GUI</td></tr>
+      <tr><td><code>scripts/progress.py</code></td><td>Print each stage's status from files on disk</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section class="band" id="next"><div class="wrap">
+  <h2>The roadmap is now written down and checkable</h2>
+  <p class="files">New: <code>etc/progress.md</code>, <code>etc/rl_design.md</code>, <code>scripts/progress.py</code></p>
+  <p><code>progress.md</code> lists the eight stages with a pass gate for each. <code>progress.py</code> decides each stage's status by looking for its output on disk, so it can't go out of date. <code>rl_design.md</code> records the plan for search: the third piece isn't another model, it's a search that uses both.</p>
+<pre>score(move) = Q(move) + c · P_style(move) · √N_parent / (1 + N(move))
+L_policy    = CE(policy, visit_dist) + β · KL(policy ‖ policy_me)</pre>
+  <div class="next">
+    <div><b>Done · Base policy</b><p>Shards built, both gates passed at step 12k. The run finishes around 21:20.</p></div>
+    <div><b>1 · Policy pruning</b><p>Prune with the policy at every ply. Makes depth 3 playable and starts the PUCT work.</p></div>
+    <div><b>2 · Your games</b><p>6,731 chess.com games are already in <code>data/raw_data</code>. Shard them with <code>--player doolasux</code>, then fine-tune with <code>init_from</code>.</p></div>
+    <div><b>3 · PUCT harness</b><p>Replace minimax. The policy chooses what to search, the eval net judges it.</p></div>
+    <div><b>Open · Eval gate</b><p>0.846 against 0.85. A little more training, or accept it.</p></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>Left out as training data: <code>chess_ai/data/lichess.py</code>, <code>evals.py</code>, <code>shards.py</code>, the <code>--mode lichess / evals</code> options in <code>process_data.py</code>, <code>scripts/fetch_games.py</code>, the <code>zstandard</code> requirement and the <code>data/shards/</code> gitignore line. Nothing here is committed yet. Figures come from <code>models/eval/metrics.jsonl</code>, <code>logs/base_train_1128_1748.log</code>, the model code and profiles run in this session.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  // ── boards ──
+  const fen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R";
+  const P = {};   // square index -> piece letter
+  fen.split("/").forEach((row, i) => {
+    let f = 0; const rank = 7 - i;
+    for (const ch of row) { if (/\d/.test(ch)) f += +ch; else { P[rank * 8 + f] = ch; f++; } }
+  });
+  const G = {k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+  const NM = {p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"};
+  const ORD = "pnbrqk";
+  const name = s => "abcdefgh"[s % 8] + (Math.floor(s / 8) + 1);
+  const real = document.getElementById("real"), canon = document.getElementById("canon"), out = document.getElementById("readout");
+  const cells = (el, pieceAt, cls) => {
+    let h = "";
+    for (let r = 7; r >= 0; r--) for (let f = 0; f < 8; f++) {
+      const s = r * 8 + f, p = pieceAt(s);
+      h += `<div class="sq ${(r + f) % 2 ? "l" : "d"}" data-s="${s}" tabindex="0">${p ? `<span class="${cls(p)}">${G[p.toLowerCase()]}</span>` : ""}</div>`;
+    }
+    el.innerHTML = h;
+  };
+  cells(real, s => P[s], p => p === p.toUpperCase() ? "pw" : "pb");
+  cells(canon, s => P[s ^ 56], p => p === p.toLowerCase() ? "own" : "opp");   // black to move: black is "own"
+  const show = (s, onReal) => {
+    document.querySelectorAll(".sq.hi").forEach(e => e.classList.remove("hi"));
+    const rs = onReal ? s : s ^ 56, cs = rs ^ 56;
+    real.querySelector(`[data-s="${rs}"]`).classList.add("hi");
+    canon.querySelector(`[data-s="${cs}"]`).classList.add("hi");
+    const p = P[rs];
+    let t = `Real ${name(rs)} (index ${rs}) → canonical ${name(cs)} (index ${cs} = ${rs} ^ 56).`;
+    if (p) {
+      const own = p === p.toLowerCase(), k = p.toLowerCase();
+      t += ` ${own ? "Black's" : "White's"} ${NM[k]} is ${own ? "own" : "opponent"} piece code ${ORD.indexOf(k) + 1 + (own ? 0 : 6)}, so it goes on plane ${ORD.indexOf(k) + (own ? 0 : 6)}.`;
+    } else t += " Empty square: zero on every piece plane.";
+    out.textContent = t;
+  };
+  for (const [el, isReal] of [[real, true], [canon, false]]) {
+    el.addEventListener("mouseover", e => { const q = e.target.closest(".sq"); if (q) show(+q.dataset.s, isReal); });
+    el.addEventListener("focusin", e => { const q = e.target.closest(".sq"); if (q) show(+q.dataset.s, isReal); });
+  }
+  show(36, true);
+
+  // ── charts ──
+  const val = [[2000,0.6239,0.773],[4000,0.6246,0.775],[6000,0.6165,0.809],[8000,0.6127,0.808],[10000,0.6125,0.82],[12000,0.6065,0.838],[14000,0.605,0.846]];
+  const tr = [[200,0.6607,0.0004],[400,0.6291,0.0008],[600,0.6243,0.001],[800,0.6199,0.000999],[1000,0.6172,0.000997],[1200,0.6154,0.000995],[1400,0.615,0.000992],[1600,0.6124,0.000988],[1800,0.6139,0.000983],[2000,0.6122,0.000977],[2200,0.6113,0.000971],[2400,0.6103,0.000964],[2600,0.6103,0.000956],[2800,0.6096,0.000947],[3000,0.6095,0.000937],[3200,0.6081,0.000927],[3400,0.6094,0.000916],[3600,0.6072,0.000905],[3800,0.6052,0.000893],[4000,0.6019,0.00088],[4200,0.598,0.000867],[4400,0.5944,0.000853],[4600,0.5961,0.000838],[4800,0.595,0.000823],[5000,0.5943,0.000807],[5200,0.5924,0.000791],[5400,0.5899,0.000775],[5600,0.593,0.000758],[5800,0.5916,0.00074],[6000,0.5907,0.000722],[6200,0.5915,0.000704],[6400,0.5907,0.000686],[6600,0.5902,0.000667],[6800,0.5914,0.000648],[7000,0.5894,0.000629],[7200,0.5893,0.00061],[7400,0.5893,0.00059],[7600,0.5891,0.000571],[7800,0.5882,0.000551],[8000,0.5979,0.000531],[8200,0.5976,0.000512],[8400,0.5973,0.000492],[8600,0.5994,0.000472],[8800,0.597,0.000453],[9000,0.5959,0.000433],[9200,0.5947,0.000414],[9400,0.5966,0.000395],[9600,0.5941,0.000376],[9800,0.5936,0.000357],[10000,0.5927,0.000339],[10200,0.591,0.000321],[10400,0.5947,0.000303],[10600,0.5926,0.000286],[10800,0.5914,0.000269],[11000,0.5926,0.000253],[11200,0.5911,0.000237],[11400,0.5921,0.000222],[11600,0.5914,0.000207],[11800,0.5978,0.000192],[12000,0.6075,0.000178],[12200,0.6078,0.000165],[12400,0.6053,0.000153],[12600,0.6073,0.000141],[12800,0.6062,0.00013],[13000,0.6047,0.000119],[13200,0.6075,0.000109],[13400,0.6045,0.0000999],[13600,0.6052,0.0000914],[13800,0.604,0.0000838],[14000,0.6039,0.0000768],[14200,0.604,0.0000707],[14400,0.6054,0.0000653],[14600,0.6048,0.0000607],[14800,0.6052,0.000057],[15000,0.6065,0.000054],[15200,0.6046,0.0000519],[15400,0.604,0.0000505],[15600,0.6045,0.00005]];
+  const M = {l: 46, r: 16, t: 14, b: 28};
+  const ax = (W, H, x, ys, fmt) => {
+    let h = "";
+    for (const v of ys) { const y = v[0]; h += `<line x1="${M.l}" x2="${W - M.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${M.l - 6}" y="${y + 4}" text-anchor="end">${fmt(v[1])}</text>`; }
+    for (const s of (W < 420 ? [0, 8000, 16000] : [0, 4000, 8000, 12000, 16000])) h += `<text x="${x(s)}" y="${H - 8}" text-anchor="middle">${s ? s / 1000 + "k" : "0"}</text>`;
+    return h;
+  };
+  const drawSign = () => {
+    const s = document.querySelector("#cSign svg"), W = s.clientWidth, H = s.clientHeight;
+    const x = v => M.l + v / 16000 * (W - M.l - M.r), y = v => M.t + (0.88 - v) / 0.13 * (H - M.t - M.b);
+    let h = ax(W, H, x, [0.75, 0.8, 0.85].map(v => [y(v), v]), v => v.toFixed(2));
+    h += `<line x1="${M.l}" x2="${W - M.r}" y1="${y(0.85)}" y2="${y(0.85)}" stroke="var(--acc)" stroke-dasharray="5 4"/><text x="${M.l + 6}" y="${y(0.85) - 7}" style="fill:var(--acc)">gate 0.85</text>`;
+    h += `<polyline fill="none" stroke="var(--dk)" stroke-width="3" points="${val.map(d => x(d[0]) + "," + y(d[2])).join(" ")}"/>`;
+    h += val.map(d => `<circle cx="${x(d[0])}" cy="${y(d[2])}" r="4" fill="var(--dk)"/>`).join("");
+    const L = val[val.length - 1];
+    h += `<text x="${x(L[0]) - 8}" y="${y(L[2]) + 20}" text-anchor="end" style="fill:var(--ink);font-weight:600">0.846 at 14k</text>`;
+    s.innerHTML = h;
+  };
+  const drawLr = () => {
+    const s = document.querySelector("#cLr svg"), W = s.clientWidth, H = s.clientHeight;
+    const x = v => M.l + v / 16000 * (W - M.l - M.r), y = v => M.t + (0.665 - v) / 0.08 * (H - M.t - M.b);
+    const ly = v => H - M.b - v / 0.001 * (H - M.t - M.b) * 0.9;
+    let h = ax(W, H, x, [0.59, 0.61, 0.63, 0.65].map(v => [y(v), v]), v => v.toFixed(2));
+    h += `<path d="M${x(0)},${H - M.b} ${tr.map(d => "L" + x(d[0]) + "," + ly(d[2])).join(" ")} L${x(15600)},${H - M.b}Z" fill="var(--dk)" opacity=".16"/>`;
+    h += `<polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${tr.map(d => x(d[0]) + "," + y(d[1])).join(" ")}"/>`;
+    h += `<text x="${x(15600)}" y="${y(0.6045) - 10}" text-anchor="end" style="fill:var(--acc)">train loss</text>`;
+    s.innerHTML = h;
+  };
+  const bv = [[2000,0.346,0.599],[4000,0.375,0.640],[6000,0.391,0.662],[8000,0.405,0.678],[10000,0.415,0.687],[12000,0.424,0.700],[14000,0.430,0.709],[16000,0.433,0.715],[18000,0.439,0.723],[20000,0.443,0.724],[22000,0.447,0.729],[24000,0.454,0.734],[26000,0.455,0.739],[28000,0.459,0.741],[30000,0.460,0.745],[32000,0.464,0.748]];
+  const drawBase = () => {
+    const s = document.querySelector("#cBase svg"), W = s.clientWidth, H = s.clientHeight;
+    const xmax = 34000, R = 70;
+    const x = v => M.l + v / xmax * (W - M.l - R), y = v => M.t + (0.8 - v) / 0.5 * (H - M.t - M.b);
+    let h = "";
+    for (const v of [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]) h += `<line x1="${M.l}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${M.l - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`;
+    for (const st of (W < 420 ? [0, 16000, 32000] : [0, 8000, 16000, 24000, 32000])) h += `<text x="${x(st)}" y="${H - 8}" text-anchor="middle">${st ? st / 1000 + "k" : "0"}</text>`;
+    for (const [g, lab] of [[0.4, "gate 40%"], [0.7, "gate 70%"]]) h += `<line x1="${M.l}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" stroke="var(--acc)" stroke-dasharray="5 4"/><text x="${M.l + 6}" y="${y(g) - 6}" style="fill:var(--acc)">${lab}</text>`;
+    for (const [i, col, lab] of [[1, "var(--dk)", "top-1"], [2, "var(--hi)", "top-3"]]) {
+      h += `<polyline fill="none" stroke="${col}" stroke-width="3" points="${bv.map(d => x(d[0]) + "," + y(d[i])).join(" ")}"/>`;
+      const L = bv[bv.length - 1];
+      h += `<text x="${x(L[0]) + 8}" y="${y(L[i]) + 4}" style="fill:var(--ink);font-weight:600">${lab} ${(L[i] * 100).toFixed(1)}%</text>`;
+    }
+    s.innerHTML = h;
+  };
+  const roB = new ResizeObserver(drawBase); roB.observe(document.querySelector("#cBase svg"));
+  const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  if (window.mermaid) { try { mermaid.initialize({startOnLoad: false, theme: dark ? "dark" : "neutral", fontFamily: "Inter, sans-serif"}); mermaid.run({querySelector: ".mermaid"}); } catch (e) {} }
+  const roS = new ResizeObserver(drawSign); roS.observe(document.querySelector("#cSign svg"));
+  const roL = new ResizeObserver(drawLr); roL.observe(document.querySelector("#cLr svg"));
+}
+</script>
+</body>
+</html>

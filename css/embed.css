@@ -1,0 +1,58 @@
+/* framed app pages (see js/embed.js). set --embed-bg on .embed to the app's own background
+   so nothing flashes before it paints. */
+.embed {
+	--embed-bg: #0d1014;
+	border: 1px solid #24282a;
+	border-radius: 8px;
+	overflow: hidden;
+	background: var(--embed-bg);
+	box-shadow: 0 10px 30px rgba(28, 30, 27, 0.18);
+}
+.embed-bar {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 14px;
+	background: #13171d;
+	border-bottom: 1px solid #262e39;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12px;
+	color: #9aa5b4;
+}
+.embed-bar a {
+	margin-left: auto;
+	color: #5ec8b8;
+	text-decoration: none;
+}
+.embed-bar a:hover {
+	text-decoration: underline;
+}
+.embed iframe {
+	display: block;
+	width: 100%;
+	height: 760px; /* until embed.js measures it, and the fallback if it can't */
+	border: none;
+	background: var(--embed-bg);
+}
+/* the full-page feel: let the embed use the whole width of the page, not the article column */
+.embed.full {
+	width: min(1240px, calc(100vw - 96px)); /* leaves room for the fixed theme toggle */
+	position: relative;
+	left: 50%;
+	transform: translateX(-50%);
+}
+.note {
+	font-family: "Roboto", sans-serif;
+	font-weight: 300;
+	font-size: 13px;
+	color: var(--muted, #5f6a5b);
+	margin: 10px 0 0;
+}
+@media (max-width: 560px) {
+	.embed iframe {
+		height: 620px;
+	}
+	.embed.full {
+		width: calc(100vw - 16px);
+	}
+}

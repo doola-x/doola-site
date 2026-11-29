@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" >
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+		<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&display=swap" rel="stylesheet">
+		<link rel="icon" type="image/png" href="/img/ico.png" >
+		<meta name="viewport" content="width=device-width, initial-scale=1" >
+		<meta name="description" content="chess ai: a policy net trained on lichess games, an eval net, a minimax search and the c++ gui they play in. the project's living review page, embedded." >
+		<title>doola:chess ai</title>
+		<script defer src="/js/particles.js?v=2"></script>
+		<script src="/js/theme.js?v=2"></script>
+		<link rel="stylesheet" href="/css/theme.css?v=2">
+		<link rel="stylesheet" href="/css/embed.css?v=1">
+		<script defer src="/js/embed.js?v=1"></script>
+		<style>
+			:root {
+				--ink: #1c1e1b;
+				--muted: #5f6a5b;
+				--rule: #d8d6ce;
+				--moss: #748e66;
+				--clay: #965f3e;
+				--panel: #0d1014;
+			}
+			body {
+				background: white;
+				overflow-x: hidden;
+				color: var(--ink);
+			}
+			.header {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: center;
+				overflow-x: hidden;
+			}
+			.home-button {
+				position: relative;
+				background: url('/img/guy2.png') no-repeat;
+				background-size: 100% 100%;
+				justify-content: center;
+				box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+				cursor: pointer;
+				border-top: none;
+				border-bottom: 3px solid rgba(0, 0, 0, 0.5);
+				border-radius: 10px;
+				width: 6.5rem;
+				height: 100px;
+				margin: 10px;
+				top: 0;
+				transition: top ease .5s;
+			}
+			.home-button:hover {
+				top: 1px;
+			}
+			.title {
+				position: relative;
+				width: 80%;
+				cursor: default;
+				background: #6dadeb;
+				opacity: 75%;
+				font-size: 100%;
+				border-top: none;
+				border-left: 3px solid rgba(0, 0, 0, 0.5);
+				border-bottom: 5px solid black;
+				border-radius: 10px;
+				min-height: 100px;
+				top: 0;
+				box-shadow: 0 0 14px rgba(116, 142, 102, 0.4);
+			}
+			.title p {
+				text-align: left;
+				font-family: "Roboto", sans-serif;
+				font-weight: 500;
+				font-size: 1em;
+				margin-block: 0;
+				margin-top: 10px;
+				margin-left: 10px;
+				padding-bottom: 10px;
+				padding-right: 10px;
+			}
+			.blog-title {
+				position: relative;
+				font-family: "Press Start 2P", system-ui;
+				font-weight: 400;
+				font-size: 18px;
+				padding: 10px;
+				top: 0;
+			}
+			.wrap {
+				max-width: 860px;
+				margin: 0 auto;
+				padding: 0 20px 80px;
+				box-sizing: border-box;
+			}
+			.meta {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 8px;
+				margin: 26px 0 30px;
+				font-family: "Roboto", sans-serif;
+				font-size: 13px;
+				color: var(--muted);
+			}
+			.tag {
+				border: 1px solid var(--rule);
+				border-radius: 999px;
+				padding: 4px 11px;
+				background: #fbfbf9;
+			}
+			.repo-link {
+				display: inline-flex;
+				align-items: center;
+				gap: 8px;
+				margin-left: auto;
+				padding: 7px 14px;
+				border: 2px solid var(--ink);
+				border-radius: 6px;
+				background: white;
+				color: var(--ink);
+				text-decoration: none;
+				font-family: "Press Start 2P", system-ui;
+				font-size: 10px;
+				box-shadow: 2px 2px 0 rgba(28, 30, 27, 0.85);
+				transition: transform .18s ease, box-shadow .18s ease;
+			}
+			.repo-link:hover {
+				transform: translate(2px, 2px);
+				box-shadow: 0 0 0 rgba(28, 30, 27, 0.85);
+			}
+			.section {
+				margin: 0 0 34px;
+				background: rgba(255, 255, 255, 0.86);
+				border-radius: 8px;
+				padding: 14px 18px;
+			}
+			.section h2 {
+				font-family: "Press Start 2P", system-ui;
+				font-size: 13px;
+				font-weight: 400;
+				letter-spacing: 0.5px;
+				margin: 0 0 14px;
+				padding-bottom: 10px;
+				border-bottom: 1px solid var(--rule);
+			}
+			.section p {
+				font-family: "Roboto", sans-serif;
+				font-weight: 300;
+				font-size: 15px;
+				line-height: 1.65;
+				color: #2b2f2a;
+				margin: 0 0 12px;
+			}
+			code.inl {
+				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				font-size: 13px;
+				background: #f3f2ee;
+				border: 1px solid var(--rule);
+				border-radius: 3px;
+				padding: 1px 5px;
+			}
+			.files {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+				gap: 12px;
+				margin-top: 6px;
+			}
+			.file {
+				border: 1px solid var(--rule);
+				border-left: 3px solid var(--moss);
+				border-radius: 4px;
+				padding: 12px 14px;
+				background: #fbfbf9;
+			}
+			.file h3 {
+				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				font-size: 12.5px;
+				font-weight: 500;
+				margin: 0 0 6px;
+				color: var(--clay);
+			}
+			.file p {
+				font-family: "Roboto", sans-serif;
+				font-weight: 300;
+				font-size: 13.5px;
+				line-height: 1.5;
+				margin: 0;
+				color: #3a3f38;
+			}
+
+		</style>
+	</head>
+	<body>
+		<div class="header">
+			<div class="home-button" onclick="location.href = '/home.html';"></div>
+			<div class="title">
+				<br>
+				<span class="blog-title">chess ai</span>
+				<p>a chess engine that learns to play like people before it learns to play well. a policy net trained on lichess games, an eval net trained on stockfish evals, a small search on top, and the c++ gui i play it in.</p>
+			</div>
+		</div>
+
+		<div class="wrap">
+			<div class="meta">
+				<span class="tag">python</span>
+				<span class="tag">pytorch</span>
+				<span class="tag">c++</span>
+				<span class="tag">sfml</span>
+			</div>
+
+			<div class="section">
+				<h2>what it is</h2>
+				<p>the review page for the project, kept up to date as the work happens. it explains each change in the code, shows the training runs against the gates they have to pass, and draws how a move travels from the gui to the networks and back.</p>
+				<p>the short version: positions are encoded from the side to move's point of view, two networks share one residual trunk, the policy proposes moves and the eval net vetoes the ones that lose, and a python socket server talks uci to the c++ gui.</p>
+			</div>
+
+			<div class="section">
+				<h2>the page</h2>
+				<p>the real page, not a screenshot. hover the boards in the encoding section, follow the move along the top, read the charts. it follows this site's light and dark switch.</p>
+				<div class="embed full" style="--embed-bg: #ffffff">
+					<div class="embed-bar">
+						<span>chess::ai</span>
+						<a href="/chessai-app.html" target="_blank" rel="noopener">open full page &#8599;</a>
+					</div>
+					<iframe src="/chessai-app.html" title="chess ai review page" loading="lazy" data-embed></iframe>
+				</div>
+				<p class="note">figures are snapshots from the runs they describe, dated on the page.</p>
+			</div>
+
+			<div class="section">
+				<h2>where it is going</h2>
+				<p>the base policy predicts the move a 1800+ rated lichess player would make, getting it right a little under half the time and in its top three about three times in four. next it gets fine tuned on my own games, then the minimax search gets replaced by puct, where the policy decides which moves are worth searching and the eval net judges them. after that, self play with a penalty for drifting away from how i play, so it gets stronger without stopping being me.</p>
+			</div>
+
+			<div class="section">
+				<h2>what is missing</h2>
+				<p>no fine tune on my games yet, and the search is plain minimax, which gets slow past two plies. the eval net sits just under its own accuracy gate. the gui checks moves with its own simplified rules before the engine sees them, so a few legal moves can't be played from it.</p>
+			</div>
+		</div>
+	</body>
+</html>
